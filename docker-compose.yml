@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: meetingroom-postgres
+    environment:
+      POSTGRES_DB: meeting_room_db
+      POSTGRES_USER: meeting_user
+      POSTGRES_PASSWORD: meeting_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - meetingroom_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meeting_user -d meeting_room_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  meetingroom_pgdata:
