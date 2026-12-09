@@ -25,3 +25,11 @@ management:
     web:
       exposure:
         include: health,info
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+    access-token-minutes: 15
+    refresh-token-days: 7
+  cors:
+    allowed-origins: http://localhost:5173
