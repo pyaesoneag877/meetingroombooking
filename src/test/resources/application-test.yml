@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:16-alpine:///meeting_room_test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
+
+app:
+  jwt:
+    secret: test-secret-test-secret-test-secret-test-secret
