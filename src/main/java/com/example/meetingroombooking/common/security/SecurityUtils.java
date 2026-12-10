@@ -26,4 +26,8 @@ public final class SecurityUtils {
         }
         throw new UnauthorizedException("Authentication is required");
     }
+
+    public static UUID currentOrganizationId() {
+        return currentUser().organizationId();
+    }
 }

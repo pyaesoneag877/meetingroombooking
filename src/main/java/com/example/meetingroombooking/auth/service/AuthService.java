@@ -3,12 +3,12 @@ package com.example.meetingroombooking.auth.service;
 import com.example.meetingroombooking.auth.dto.*;
 import com.example.meetingroombooking.common.enums.ResourceType;
 import com.example.meetingroombooking.common.enums.Status;
-import com.example.meetingroombooking.common.exception.BadRequestException;
 import com.example.meetingroombooking.common.exception.DuplicateResourceException;
 import com.example.meetingroombooking.common.exception.UnauthorizedException;
 import com.example.meetingroombooking.common.security.AuthenticatedUser;
 import com.example.meetingroombooking.common.security.JwtService;
 import com.example.meetingroombooking.common.security.SecurityUtils;
+import com.example.meetingroombooking.common.util.TimeZoneUtils;
 import com.example.meetingroombooking.organization.entity.Branch;
 import com.example.meetingroombooking.organization.entity.Organization;
 import com.example.meetingroombooking.organization.repository.BranchRepository;
@@ -21,7 +21,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.ZoneId;
 import java.util.Locale;
 
 @Service
@@ -73,7 +72,7 @@ public class AuthService {
                 request.resourceType() != null ? request.resourceType() : ResourceType.MEETING_ROOM);
         organization.setOrganizationName(request.organizationName().trim());
         organization.setSlug(slug);
-        organization.setTimeZone(resolveTimeZone(request.timeZone()));
+        organization.setTimeZone(TimeZoneUtils.normalize(request.timeZone()));
         organization = organizationRepository.save(organization);
 
         Branch branch = new Branch();
@@ -121,16 +120,5 @@ public class AuthService {
         String refreshToken = refreshTokenService.issue(user);
         return new AuthResponse(accessToken.value(), refreshToken, "Bearer",
                 accessToken.expiresAt(), AuthUserResponse.from(user));
-    }
-
-    private String resolveTimeZone(String requested) {
-        if (requested == null || requested.isBlank()) {
-            return "UTC";
-        }
-        String zone = requested.trim();
-        if (!ZoneId.getAvailableZoneIds().contains(zone)) {
-            throw new BadRequestException("Invalid time zone: " + zone);
-        }
-        return zone;
     }
 }
