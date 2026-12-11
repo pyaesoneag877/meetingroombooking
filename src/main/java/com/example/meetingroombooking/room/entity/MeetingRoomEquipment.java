@@ -29,6 +29,9 @@ public class MeetingRoomEquipment extends BaseEntity {
     @Column(name = "quantity", nullable = false)
     private int quantity = 1;
 
+    @Column(name = "icon", nullable = false, length = 50)
+    private String icon = "package";
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private Status status = Status.ACTIVE;

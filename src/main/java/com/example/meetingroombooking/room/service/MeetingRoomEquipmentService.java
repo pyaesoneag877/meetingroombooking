@@ -59,6 +59,9 @@ public class MeetingRoomEquipmentService {
         equipment.setMeetingRoom(room);
         equipment.setEquipmentName(name);
         equipment.setQuantity(request.quantity());
+        if (request.icon() != null) {
+            equipment.setIcon(request.icon());
+        }
         return EquipmentResponse.from(equipmentRepository.save(equipment));
     }
 
@@ -76,6 +79,9 @@ public class MeetingRoomEquipmentService {
         // Day 20: reject a quantity lower than what upcoming bookings already reserved
         equipment.setEquipmentName(name);
         equipment.setQuantity(request.quantity());
+        if (request.icon() != null) {
+            equipment.setIcon(request.icon());
+        }
         return EquipmentResponse.from(equipment);
     }
 

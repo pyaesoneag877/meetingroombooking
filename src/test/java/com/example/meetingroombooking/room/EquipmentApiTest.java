@@ -174,6 +174,33 @@ class EquipmentApiTest extends AbstractApiTest {
         putEquipment(owner, roomB, equipmentOfA, equipmentJson("Moved", 1)).andExpect(status().isNotFound());
     }
 
+    @Test
+    void icon_defaultsToPackage_canBeSet_andIsValidated() throws Exception {
+        TestSession owner = registerOrganization();
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room", 6);
+
+        postEquipment(owner, roomId, equipmentJson("Cable", 2))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.icon").value("package"));
+
+        String response = postEquipment(owner, roomId,
+                "{\"equipmentName\":\"Projector\",\"quantity\":1,\"icon\":\"projector\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.icon").value("projector"))
+                .andReturn().getResponse().getContentAsString();
+        String projectorId = JsonPath.read(response, "$.data.id");
+
+        // omitting the icon on update keeps the current one
+        putEquipment(owner, roomId, projectorId, equipmentJson("Projector", 2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.icon").value("projector"));
+
+        postEquipment(owner, roomId,
+                "{\"equipmentName\":\"Bad\",\"quantity\":1,\"icon\":\"Bad Icon!\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
     private String path(String roomId) {
         return "/api/v1/rooms/" + roomId + "/equipments";
     }

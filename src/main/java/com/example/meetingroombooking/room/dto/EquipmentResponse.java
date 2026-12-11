@@ -11,6 +11,7 @@ public record EquipmentResponse(
         UUID roomId,
         String equipmentName,
         int quantity,
+        String icon,
         Status status,
         Instant createdAt) {
 
@@ -20,6 +21,7 @@ public record EquipmentResponse(
                 equipment.getMeetingRoom().getId(),
                 equipment.getEquipmentName(),
                 equipment.getQuantity(),
+                equipment.getIcon(),
                 equipment.getStatus(),
                 equipment.getCreatedAt());
     }
