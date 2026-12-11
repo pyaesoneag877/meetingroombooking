@@ -1,14 +1,11 @@
 package com.example.meetingroombooking.organization;
 
 import com.example.meetingroombooking.support.AbstractApiTest;
-import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.ResultActions;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -140,35 +137,5 @@ class BranchApiTest extends AbstractApiTest {
                         .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Branch is inactive"));
-    }
-
-    private ResultActions postBranch(TestSession actor, String name) throws Exception {
-        return mockMvc.perform(post("/api/v1/branches")
-                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"branchName\":\"" + name + "\"}"));
-    }
-
-    private String createBranch(TestSession actor, String name) throws Exception {
-        String response = postBranch(actor, name)
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.data.id");
-    }
-
-    private ResultActions setBranchStatus(TestSession actor, String branchId, String newStatus) throws Exception {
-        return mockMvc.perform(patch("/api/v1/branches/" + branchId + "/status")
-                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"" + newStatus + "\"}"));
-    }
-
-    // a freshly registered organization has exactly one branch ("Head Office")
-    private String defaultBranchId(TestSession owner) throws Exception {
-        String response = mockMvc.perform(get("/api/v1/branches")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner.accessToken())))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.data.content[0].id");
     }
 }

@@ -13,6 +13,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.Locale;
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -88,6 +90,36 @@ public abstract class AbstractApiTest {
         String email = role.toLowerCase(Locale.ROOT) + "-" + shortId() + "@" + actor.slug() + ".test";
         createUser(actor, email, role);
         return login(actor.slug(), email, PASSWORD);
+    }
+
+    protected ResultActions postBranch(TestSession actor, String name) throws Exception {
+        return mockMvc.perform(post("/api/v1/branches")
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"branchName\":\"" + name + "\"}"));
+    }
+
+    protected String createBranch(TestSession actor, String name) throws Exception {
+        String response = postBranch(actor, name)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.data.id");
+    }
+
+    protected ResultActions setBranchStatus(TestSession actor, String branchId, String newStatus) throws Exception {
+        return mockMvc.perform(patch("/api/v1/branches/" + branchId + "/status")
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"" + newStatus + "\"}"));
+    }
+
+    // a freshly registered organization has exactly one branch ("Head Office")
+    protected String defaultBranchId(TestSession owner) throws Exception {
+        String response = mockMvc.perform(get("/api/v1/branches")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner.accessToken())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.data.content[0].id");
     }
 
     protected static String bearer(String token) {

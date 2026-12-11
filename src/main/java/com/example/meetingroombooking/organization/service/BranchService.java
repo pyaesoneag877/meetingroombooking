@@ -13,6 +13,7 @@ import com.example.meetingroombooking.organization.entity.Branch;
 import com.example.meetingroombooking.organization.repository.BranchRepository;
 import com.example.meetingroombooking.organization.repository.BranchSpecifications;
 import com.example.meetingroombooking.organization.repository.OrganizationRepository;
+import com.example.meetingroombooking.room.repository.MeetingRoomRepository;
 import com.example.meetingroombooking.user.entity.Role;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -31,6 +32,7 @@ public class BranchService {
 
     private final BranchRepository branchRepository;
     private final OrganizationRepository organizationRepository;
+    private final MeetingRoomRepository meetingRoomRepository;
 
     @Transactional(readOnly = true)
     public Page<BranchResponse> list(Status status, String search, Pageable pageable) {
@@ -87,6 +89,10 @@ public class BranchService {
         if (newStatus == Status.INACTIVE && branch.getStatus() == Status.ACTIVE
                 && branchRepository.countByOrganizationIdAndStatus(organizationId, Status.ACTIVE) <= 1) {
             throw new ConflictException("The last active branch cannot be deactivated");
+        }
+        if (newStatus == Status.INACTIVE && branch.getStatus() == Status.ACTIVE
+                && meetingRoomRepository.existsByBranchIdAndStatus(id, Status.ACTIVE)) {
+            throw new ConflictException("Deactivate or move the active rooms of this branch first");
         }
         branch.setStatus(newStatus);
         return BranchResponse.from(branch);
