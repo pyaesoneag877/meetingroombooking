@@ -152,7 +152,11 @@ public class UserService {
         if (branchId == null) {
             return null;
         }
-        return branchRepository.findByIdAndOrganizationId(branchId, organizationId)
+        Branch branch = branchRepository.findByIdAndOrganizationId(branchId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Branch", branchId));
+        if (branch.getStatus() != Status.ACTIVE) {
+            throw new BadRequestException("Branch is inactive");
+        }
+        return branch;
     }
 }
