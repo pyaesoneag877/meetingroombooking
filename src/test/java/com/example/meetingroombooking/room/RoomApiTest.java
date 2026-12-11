@@ -216,37 +216,10 @@ class RoomApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.message").value("Unsupported sort field: branch"));
     }
 
-    private String roomJson(String branchId, String name, int capacity) {
-        return """
-                {"roomName":"%s","branchId":"%s","location":"Floor 2","capacity":%d,"description":"Test room"}
-                """.formatted(name, branchId, capacity);
-    }
-
-    private ResultActions postRoom(TestSession actor, String json) throws Exception {
-        return mockMvc.perform(post("/api/v1/rooms")
-                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json));
-    }
-
     private ResultActions putRoom(TestSession actor, String roomId, String json) throws Exception {
         return mockMvc.perform(put("/api/v1/rooms/" + roomId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
-    }
-
-    private String createRoom(TestSession actor, String branchId, String name, int capacity) throws Exception {
-        String response = postRoom(actor, roomJson(branchId, name, capacity))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.data.id");
-    }
-
-    private ResultActions setRoomStatus(TestSession actor, String roomId, String newStatus) throws Exception {
-        return mockMvc.perform(patch("/api/v1/rooms/" + roomId + "/status")
-                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"" + newStatus + "\"}"));
     }
 }
