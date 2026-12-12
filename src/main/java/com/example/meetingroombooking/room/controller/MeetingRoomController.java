@@ -7,6 +7,7 @@ import com.example.meetingroombooking.common.enums.Status;
 import com.example.meetingroombooking.common.security.IsAdmin;
 import com.example.meetingroombooking.room.dto.RoomRequest;
 import com.example.meetingroombooking.room.dto.RoomResponse;
+import com.example.meetingroombooking.room.dto.RoomSummaryResponse;
 import com.example.meetingroombooking.room.service.MeetingRoomService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -34,13 +37,17 @@ public class MeetingRoomController {
     private final MeetingRoomService roomService;
 
     @GetMapping
-    public ApiResult<PageResponse<RoomResponse>> list(
+    public ApiResult<PageResponse<RoomSummaryResponse>> list(
             @RequestParam(name = "branchId", required = false) UUID branchId,
             @RequestParam(name = "status", required = false) Status status,
             @RequestParam(name = "minCapacity", required = false) Integer minCapacity,
             @RequestParam(name = "q", required = false) String search,
+            @RequestParam(name = "equipment", required = false) List<String> equipment,
+            @RequestParam(name = "availableFrom", required = false) Instant availableFrom,
+            @RequestParam(name = "availableTo", required = false) Instant availableTo,
             @PageableDefault(size = 20, sort = "roomName") Pageable pageable) {
-        return ApiResult.ok(PageResponse.from(roomService.list(branchId, status, minCapacity, search, pageable)));
+        return ApiResult.ok(PageResponse.from(roomService.list(
+                branchId, status, minCapacity, search, equipment, availableFrom, availableTo, pageable)));
     }
 
     @GetMapping("/{id}")

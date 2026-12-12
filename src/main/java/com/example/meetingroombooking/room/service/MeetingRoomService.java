@@ -7,22 +7,31 @@ import com.example.meetingroombooking.common.exception.DuplicateResourceExceptio
 import com.example.meetingroombooking.common.exception.ResourceNotFoundException;
 import com.example.meetingroombooking.common.security.AuthenticatedUser;
 import com.example.meetingroombooking.common.security.SecurityUtils;
+import com.example.meetingroombooking.common.storage.ImageStorage;
 import com.example.meetingroombooking.common.util.PageableUtils;
 import com.example.meetingroombooking.organization.entity.Branch;
 import com.example.meetingroombooking.organization.repository.BranchRepository;
 import com.example.meetingroombooking.room.dto.RoomRequest;
 import com.example.meetingroombooking.room.dto.RoomResponse;
+import com.example.meetingroombooking.room.dto.RoomSummaryResponse;
 import com.example.meetingroombooking.room.entity.MeetingRoom;
-import com.example.meetingroombooking.room.repository.MeetingRoomRepository;
-import com.example.meetingroombooking.room.repository.MeetingRoomSpecifications;
+import com.example.meetingroombooking.room.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 import java.util.UUID;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -32,18 +41,84 @@ public class MeetingRoomService {
 
     private final MeetingRoomRepository roomRepository;
     private final BranchRepository branchRepository;
+    private final MeetingRoomEquipmentRepository equipmentRepository;
+    private final MeetingRoomImageRepository imageRepository;
+    private final RoomAvailabilityQuery availabilityQuery;
+    private final ImageStorage imageStorage;
 
     @Transactional(readOnly = true)
-    public Page<RoomResponse> list(UUID branchId, Status status, Integer minCapacity,
-                                   String search, Pageable pageable) {
+    public Page<RoomSummaryResponse> list(UUID branchId, Status status, Integer minCapacity, String search,
+                                          List<String> equipment, Instant availableFrom, Instant availableTo,
+                                          Pageable pageable) {
         PageableUtils.requireSortableBy(pageable, SORTABLE_FIELDS);
+        validateAvailabilityWindow(availableFrom, availableTo);
+        List<String> icons = normalizeIcons(equipment);
+
         AuthenticatedUser actor = SecurityUtils.currentUser();
         // non-admins only ever see active rooms, whatever filter they ask for
         Status effectiveStatus = actor.isAdmin() ? status : Status.ACTIVE;
-        return roomRepository
-                .findAll(MeetingRoomSpecifications.filter(
-                        actor.organizationId(), branchId, effectiveStatus, minCapacity, search), pageable)
-                .map(RoomResponse::from);
+
+        Set<UUID> busyRoomIds = availableFrom == null
+                ? Set.of()
+                : availabilityQuery.findBusyRoomIds(actor.organizationId(), availableFrom, availableTo);
+
+        Page<MeetingRoom> page = roomRepository.findAll(
+                MeetingRoomSpecifications.filter(actor.organizationId(), branchId, effectiveStatus,
+                        minCapacity, search, icons, busyRoomIds),
+                pageable);
+        return new PageImpl<>(toSummaries(page.getContent()), pageable, page.getTotalElements());
+    }
+
+    private List<RoomSummaryResponse> toSummaries(List<MeetingRoom> rooms) {
+        if (rooms.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> roomIds = rooms.stream().map(MeetingRoom::getId).toList();
+
+        Map<UUID, List<String>> iconsByRoom = new HashMap<>();
+        for (RoomIconProjection row : equipmentRepository.findIconsByRoomIds(roomIds, Status.ACTIVE)) {
+            List<String> icons = iconsByRoom.computeIfAbsent(row.getRoomId(), key -> new ArrayList<>());
+            if (!icons.contains(row.getIcon())) {
+                icons.add(row.getIcon());
+            }
+        }
+
+        Map<UUID, String> imageByRoom = new HashMap<>();
+        for (RoomImageProjection row : imageRepository.findPrimaryImages(roomIds)) {
+            imageByRoom.put(row.getRoomId(), imageStorage.thumbnailUrl(row.getUrl(), 400));
+        }
+
+        return rooms.stream()
+                .map(room -> RoomSummaryResponse.from(
+                        room,
+                        imageByRoom.get(room.getId()),
+                        iconsByRoom.getOrDefault(room.getId(), List.of())))
+                .toList();
+    }
+
+    private void validateAvailabilityWindow(Instant from, Instant to) {
+        if ((from == null) != (to == null)) {
+            throw new BadRequestException("availableFrom and availableTo must be provided together");
+        }
+        if (from != null && !to.isAfter(from)) {
+            throw new BadRequestException("availableTo must be after availableFrom");
+        }
+    }
+
+    private List<String> normalizeIcons(List<String> equipment) {
+        if (equipment == null) {
+            return List.of();
+        }
+        List<String> icons = equipment.stream()
+                .filter(Objects::nonNull)
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .filter(value -> !value.isEmpty())
+                .distinct()
+                .toList();
+        if (icons.size() > 10) {
+            throw new BadRequestException("At most 10 equipment filters are allowed");
+        }
+        return icons;
     }
 
     @Transactional(readOnly = true)
