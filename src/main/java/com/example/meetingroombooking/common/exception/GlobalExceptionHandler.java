@@ -2,6 +2,7 @@ package com.example.meetingroombooking.common.exception;
 
 import com.example.meetingroombooking.common.dto.ApiError;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ApiError body = ApiError.of(HttpStatus.INTERNAL_SERVER_ERROR.value(), "INTERNAL_ERROR",
                 "An unexpected error occurred", path(request));
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ApiError> handleConcurrencyFailure(ConcurrencyFailureException ex, WebRequest request) {
+        log.warn("Concurrency failure: {}", ex.getMessage());
+        ApiError body = ApiError.of(HttpStatus.CONFLICT.value(), "CONCURRENT_REQUEST",
+                "The request conflicted with another request, please try again", path(request));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     @Override

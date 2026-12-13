@@ -1,0 +1,24 @@
+package com.example.meetingroombooking.booking.repository;
+
+import com.example.meetingroombooking.booking.entity.Booking;
+import com.example.meetingroombooking.booking.entity.BookingStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface BookingRepository extends JpaRepository<Booking, UUID> {
+
+    Optional<Booking> findByIdAndMeetingRoomBranchOrganizationId(UUID id, UUID organizationId);
+
+    @Query("select count(b) > 0 from Booking b where b.meetingRoom.id = :roomId "
+            + "and b.bookingStatus in :statuses and b.startTime < :end and b.endTime > :start")
+    boolean existsOverlap(@Param("roomId") UUID roomId,
+                          @Param("start") Instant start,
+                          @Param("end") Instant end,
+                          @Param("statuses") Collection<BookingStatus> statuses);
+}
