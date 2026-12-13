@@ -11,6 +11,7 @@ import com.example.meetingroombooking.common.storage.ImageStorage;
 import com.example.meetingroombooking.common.util.PageableUtils;
 import com.example.meetingroombooking.organization.entity.Branch;
 import com.example.meetingroombooking.organization.repository.BranchRepository;
+import com.example.meetingroombooking.organization.service.WorkingHoursPolicy;
 import com.example.meetingroombooking.room.dto.RoomRequest;
 import com.example.meetingroombooking.room.dto.RoomResponse;
 import com.example.meetingroombooking.room.dto.RoomSummaryResponse;
@@ -45,6 +46,7 @@ public class MeetingRoomService {
     private final MeetingRoomImageRepository imageRepository;
     private final RoomAvailabilityQuery availabilityQuery;
     private final ImageStorage imageStorage;
+    private final WorkingHoursPolicy workingHoursPolicy;
 
     @Transactional(readOnly = true)
     public Page<RoomSummaryResponse> list(UUID branchId, Status status, Integer minCapacity, String search,
@@ -62,9 +64,13 @@ public class MeetingRoomService {
                 ? Set.of()
                 : availabilityQuery.findBusyRoomIds(actor.organizationId(), availableFrom, availableTo);
 
+        Set<UUID> closedBranchIds = availableFrom == null
+                ? Set.of()
+                : workingHoursPolicy.findClosedBranchIds(actor.organizationId(), availableFrom, availableTo);
+
         Page<MeetingRoom> page = roomRepository.findAll(
                 MeetingRoomSpecifications.filter(actor.organizationId(), branchId, effectiveStatus,
-                        minCapacity, search, icons, busyRoomIds),
+                        minCapacity, search, icons, busyRoomIds, closedBranchIds),
                 pageable);
         return new PageImpl<>(toSummaries(page.getContent()), pageable, page.getTotalElements());
     }

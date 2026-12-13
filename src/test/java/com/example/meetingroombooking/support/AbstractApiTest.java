@@ -12,7 +12,10 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.List;
+import java.util.TimeZone;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +25,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class AbstractApiTest {
+
+    static {
+        // the application does this in main(); tests never call main(), and Hibernate shifts
+        // LocalTime columns using the JVM default zone because hibernate.jdbc.time_zone is UTC
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+    }
 
     protected static final String PASSWORD = "Secret123";
 
@@ -37,8 +46,15 @@ public abstract class AbstractApiTest {
             String email) {
     }
 
-    /** Registers a brand-new organization with a unique slug and returns the owner's session. */
+    /** Registers a brand-new organization and opens its head office around the clock. */
     protected TestSession registerOrganization() throws Exception {
+        TestSession owner = registerOrganizationRaw();
+        openAllDay(owner, defaultBranchId(owner));
+        return owner;
+    }
+
+    /** Registers a brand-new organization and leaves the default working hours untouched. */
+    protected TestSession registerOrganizationRaw() throws Exception {
         String slug = "org-" + shortId();
         String email = "owner@" + slug + ".test";
         String body = """
@@ -103,7 +119,26 @@ public abstract class AbstractApiTest {
         String response = postBranch(actor, name)
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.data.id");
+        String branchId = JsonPath.read(response, "$.data.id");
+        openAllDay(actor, branchId);
+        return branchId;
+    }
+
+    /** Sets working hours of 00:00-23:59:59 on all seven days so time-of-day never gets in a test's way. */
+    protected void openAllDay(TestSession actor, String branchId) throws Exception {
+        StringBuilder days = new StringBuilder();
+        for (String day : List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")) {
+            if (days.length() > 0) {
+                days.append(',');
+            }
+            days.append("{\"dayOfWeek\":\"").append(day)
+                    .append("\",\"closed\":false,\"openTime\":\"00:00\",\"closeTime\":\"23:59:59\"}");
+        }
+        mockMvc.perform(put("/api/v1/branches/" + branchId + "/working-hours")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"days\":[" + days + "]}"))
+                .andExpect(status().isOk());
     }
 
     protected ResultActions setBranchStatus(TestSession actor, String branchId, String newStatus) throws Exception {

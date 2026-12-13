@@ -7,6 +7,7 @@ import com.example.meetingroombooking.common.enums.Status;
 import com.example.meetingroombooking.common.security.IsAdmin;
 import com.example.meetingroombooking.organization.dto.BranchRequest;
 import com.example.meetingroombooking.organization.dto.BranchResponse;
+import com.example.meetingroombooking.organization.dto.CreateBranchRequest;
 import com.example.meetingroombooking.organization.service.BranchService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -49,7 +50,7 @@ public class BranchController {
     @PostMapping
     @IsAdmin
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResult<BranchResponse> create(@Valid @RequestBody BranchRequest request) {
+    public ApiResult<BranchResponse> create(@Valid @RequestBody CreateBranchRequest request) {
         return ApiResult.ok("Branch created", branchService.create(request));
     }
 

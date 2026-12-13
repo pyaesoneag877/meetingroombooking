@@ -22,7 +22,8 @@ public final class MeetingRoomSpecifications {
     public static Specification<MeetingRoom> filter(UUID organizationId, UUID branchId, Status status,
                                                     Integer minCapacity, String search,
                                                     Collection<String> equipmentIcons,
-                                                    Collection<UUID> excludedRoomIds) {
+                                                    Collection<UUID> excludedRoomIds,
+                                                    Collection<UUID> excludedBranchIds) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("branch").get("organization").get("id"), organizationId));
@@ -58,6 +59,9 @@ public final class MeetingRoomSpecifications {
 
             if (excludedRoomIds != null && !excludedRoomIds.isEmpty()) {
                 predicates.add(cb.not(root.get("id").in(excludedRoomIds)));
+            }
+            if (excludedBranchIds != null && !excludedBranchIds.isEmpty()) {
+                predicates.add(cb.not(root.get("branch").get("id").in(excludedBranchIds)));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

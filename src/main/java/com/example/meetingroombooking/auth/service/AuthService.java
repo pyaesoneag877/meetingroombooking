@@ -13,6 +13,7 @@ import com.example.meetingroombooking.organization.entity.Branch;
 import com.example.meetingroombooking.organization.entity.Organization;
 import com.example.meetingroombooking.organization.repository.BranchRepository;
 import com.example.meetingroombooking.organization.repository.OrganizationRepository;
+import com.example.meetingroombooking.organization.service.BranchWorkingHoursService;
 import com.example.meetingroombooking.user.entity.Role;
 import com.example.meetingroombooking.user.entity.User;
 import com.example.meetingroombooking.user.repository.UserRepository;
@@ -33,6 +34,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final BranchWorkingHoursService workingHoursService;
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
@@ -79,6 +81,8 @@ public class AuthService {
         branch.setBranchName("Head Office");
         branch.setOrganization(organization);
         branch = branchRepository.save(branch);
+
+        workingHoursService.initialize(branch, null);
 
         User owner = new User();
         owner.setOrganization(organization);

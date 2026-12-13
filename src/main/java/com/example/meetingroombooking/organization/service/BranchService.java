@@ -9,6 +9,7 @@ import com.example.meetingroombooking.common.security.SecurityUtils;
 import com.example.meetingroombooking.common.util.PageableUtils;
 import com.example.meetingroombooking.organization.dto.BranchRequest;
 import com.example.meetingroombooking.organization.dto.BranchResponse;
+import com.example.meetingroombooking.organization.dto.CreateBranchRequest;
 import com.example.meetingroombooking.organization.entity.Branch;
 import com.example.meetingroombooking.organization.repository.BranchRepository;
 import com.example.meetingroombooking.organization.repository.BranchSpecifications;
@@ -33,6 +34,7 @@ public class BranchService {
     private final BranchRepository branchRepository;
     private final OrganizationRepository organizationRepository;
     private final MeetingRoomRepository meetingRoomRepository;
+    private final BranchWorkingHoursService workingHoursService;
 
     @Transactional(readOnly = true)
     public Page<BranchResponse> list(Status status, String search, Pageable pageable) {
@@ -55,7 +57,7 @@ public class BranchService {
     }
 
     @Transactional
-    public BranchResponse create(BranchRequest request) {
+    public BranchResponse create(CreateBranchRequest request) {
         UUID organizationId = SecurityUtils.currentOrganizationId();
         String name = request.branchName().trim();
         if (branchRepository.existsByOrganizationIdAndBranchNameIgnoreCase(organizationId, name)) {
@@ -65,7 +67,12 @@ public class BranchService {
         Branch branch = new Branch();
         branch.setOrganization(organizationRepository.getReferenceById(organizationId));
         branch.setBranchName(name);
-        return BranchResponse.from(branchRepository.save(branch));
+        Branch saved = branchRepository.save(branch);
+
+        // every branch always has working hours; invalid hours roll the whole creation back
+        workingHoursService.initialize(saved,
+                request.workingHours() != null ? request.workingHours().days() : null);
+        return BranchResponse.from(saved);
     }
 
     @Transactional
