@@ -184,6 +184,26 @@ public abstract class AbstractApiTest {
                 .content("{\"status\":\"" + newStatus + "\"}"));
     }
 
+    protected ResultActions postBooking(TestSession actor, String roomId, String start, String end, int attendees)
+            throws Exception {
+        String body = """
+                {"roomId":"%s","title":"Team sync","purpose":"Weekly meeting",
+                 "startTime":"%s","endTime":"%s","attendeeCount":%d}
+                """.formatted(roomId, start, end, attendees);
+        return mockMvc.perform(post("/api/v1/bookings")
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    protected String createBooking(TestSession actor, String roomId, String start, String end, int attendees)
+            throws Exception {
+        String response = postBooking(actor, roomId, start, end, attendees)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.data.id");
+    }
+
     protected static String bearer(String token) {
         return "Bearer " + token;
     }

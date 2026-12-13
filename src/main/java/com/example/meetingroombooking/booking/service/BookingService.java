@@ -1,5 +1,6 @@
 package com.example.meetingroombooking.booking.service;
 
+import com.example.meetingroombooking.booking.dto.BookingHistoryResponse;
 import com.example.meetingroombooking.booking.dto.BookingResponse;
 import com.example.meetingroombooking.booking.dto.CreateBookingRequest;
 import com.example.meetingroombooking.booking.entity.Booking;
@@ -17,6 +18,7 @@ import com.example.meetingroombooking.room.entity.MeetingRoom;
 import com.example.meetingroombooking.room.repository.MeetingRoomRepository;
 import com.example.meetingroombooking.user.entity.User;
 import com.example.meetingroombooking.user.repository.UserRepository;
+import com.example.meetingroombooking.user.service.ActorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,8 @@ public class BookingService {
     private final MeetingRoomRepository roomRepository;
     private final UserRepository userRepository;
     private final WorkingHoursPolicy workingHoursPolicy;
+    private final ActorService actorService;
+    private final BookingStatusHistoryService historyService;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request) {
@@ -49,9 +53,7 @@ public class BookingService {
 
         AuthenticatedUser actor = SecurityUtils.currentUser();
         // role and status come from the database, not from the (possibly stale) token
-        User user = userRepository.findByIdAndOrganizationId(actor.userId(), actor.organizationId())
-                .filter(found -> found.getStatus() == Status.ACTIVE)
-                .orElseThrow(() -> new UnauthorizedException("User no longer exists or is inactive"));
+        User user = actorService.requireActiveUser();
 
         MeetingRoom room = roomRepository.findByIdAndBranchOrganizationId(request.roomId(), actor.organizationId())
                 .filter(found -> found.getStatus() == Status.ACTIVE
@@ -82,10 +84,13 @@ public class BookingService {
         booking.setStartTime(start);
         booking.setEndTime(end);
         booking.setAttendeeCount(request.attendeeCount());
-        booking.setBookingStatus(BookingStatus.PENDING);
+        // an admin has nobody to approve the booking, so it is confirmed right away
+        booking.setBookingStatus(user.getRole().isAdmin() ? BookingStatus.CONFIRMED : BookingStatus.PENDING);
 
         try {
-            return BookingResponse.from(bookingRepository.saveAndFlush(booking));
+            Booking saved = bookingRepository.saveAndFlush(booking);
+            historyService.record(saved, null, saved.getBookingStatus(), user, null);
+            return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             // two requests passed the check above at the same time; the exclusion constraint rejected the loser
             if (isOverlapViolation(ex)) {
@@ -102,6 +107,15 @@ public class BookingService {
                 .filter(booking -> actor.isAdmin() || booking.getUser().getId().equals(actor.userId()))
                 .map(BookingResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingHistoryResponse> history(UUID id) {
+        AuthenticatedUser actor = SecurityUtils.currentUser();
+        Booking booking = bookingRepository.findByIdAndMeetingRoomBranchOrganizationId(id, actor.organizationId())
+                .filter(found -> actor.isAdmin() || found.getUser().getId().equals(actor.userId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
+        return historyService.list(booking.getId());
     }
 
     private void validateTimes(Instant start, Instant end) {

@@ -5,5 +5,13 @@ public enum BookingStatus {
     CONFIRMED,
     CANCELLED,
     COMPLETED,
-    NO_SHOW
+    NO_SHOW;
+
+    public boolean canTransitionTo(BookingStatus target) {
+        return switch (this) {
+            case PENDING -> target == CONFIRMED || target == CANCELLED;
+            case CONFIRMED -> target == CANCELLED || target == COMPLETED || target == NO_SHOW;
+            case CANCELLED, COMPLETED, NO_SHOW -> false;
+        };
+    }
 }

@@ -15,4 +15,8 @@ public enum Role {
     public boolean outranks(Role other) {
         return this.rank > other.rank;
     }
+
+    public boolean isAdmin() {
+        return this == OWNER || this == ADMIN;
+    }
 }

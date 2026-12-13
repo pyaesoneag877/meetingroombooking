@@ -36,13 +36,13 @@ class BookingApiTest extends AbstractApiTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void createBooking_returnsAPendingBooking() throws Exception {
+    void createBooking_byAnAdmin_isConfirmedImmediately() throws Exception {
         TestSession owner = registerOrganization();
         String roomId = createRoom(owner, defaultBranchId(owner), "Board Room", 10);
 
         postBooking(owner, roomId, NINE, TEN, 4)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.data.title").value("Team sync"))
                 .andExpect(jsonPath("$.data.roomId").value(roomId))
                 .andExpect(jsonPath("$.data.roomName").value("Board Room"))
@@ -257,26 +257,6 @@ class BookingApiTest extends AbstractApiTest {
         long conflicts = codes.stream().filter(code -> code == 409).count();
         assertEquals(1, created, "exactly one booking must win, got " + codes);
         assertEquals(threads - 1, conflicts, "every other request must be rejected with 409, got " + codes);
-    }
-
-    private ResultActions postBooking(TestSession actor, String roomId, String start, String end, int attendees)
-            throws Exception {
-        String body = """
-                {"roomId":"%s","title":"Team sync","purpose":"Weekly meeting",
-                 "startTime":"%s","endTime":"%s","attendeeCount":%d}
-                """.formatted(roomId, start, end, attendees);
-        return mockMvc.perform(post("/api/v1/bookings")
-                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body));
-    }
-
-    private String createBooking(TestSession actor, String roomId, String start, String end, int attendees)
-            throws Exception {
-        String response = postBooking(actor, roomId, start, end, attendees)
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(response, "$.data.id");
     }
 
     private ResultActions getBooking(TestSession actor, String bookingId) throws Exception {
