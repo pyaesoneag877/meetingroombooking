@@ -44,36 +44,18 @@ public class BookingService {
     private final WorkingHoursPolicy workingHoursPolicy;
     private final ActorService actorService;
     private final BookingStatusHistoryService historyService;
+    private final BookingSlotService slotService;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request) {
-        Instant start = request.startTime();
-        Instant end = request.endTime();
-        validateTimes(start, end);
-
         AuthenticatedUser actor = SecurityUtils.currentUser();
         // role and status come from the database, not from the (possibly stale) token
         User user = actorService.requireActiveUser();
 
-        MeetingRoom room = roomRepository.findByIdAndBranchOrganizationId(request.roomId(), actor.organizationId())
-                .filter(found -> found.getStatus() == Status.ACTIVE
-                        && found.getBranch().getStatus() == Status.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Meeting room", request.roomId()));
-
-        if (request.attendeeCount() > room.getCapacity()) {
-            throw new BadRequestException("The room holds at most " + room.getCapacity() + " people");
-        }
-        workingHoursPolicy.requireOpen(room.getBranch().getId(), actor.organizationId(), start, end);
-
-        // serialize bookings of the same room: a concurrent request waits here until the first one
-        // commits, then sees that booking in the overlap check below and gets a clean 409
-        roomRepository.findWithLockById(room.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Meeting room", request.roomId()));
-
+        MeetingRoom room = slotService.prepare(request.roomId(), actor.organizationId(),
+                request.attendeeCount(), request.startTime(), request.endTime());
         // friendly early check; the database constraint below is what really guarantees correctness
-        if (bookingRepository.existsOverlap(room.getId(), start, end, OCCUPYING_STATUSES)) {
-            throw new BookingConflictException();
-        }
+        slotService.requireFree(room.getId(), request.startTime(), request.endTime(), null);
 
         Booking booking = new Booking();
         booking.setMeetingRoom(room);
@@ -81,8 +63,8 @@ public class BookingService {
         booking.setTitle(request.title().trim());
         booking.setPurpose(request.purpose() == null || request.purpose().isBlank()
                 ? null : request.purpose().trim());
-        booking.setStartTime(start);
-        booking.setEndTime(end);
+        booking.setStartTime(request.startTime());
+        booking.setEndTime(request.endTime());
         booking.setAttendeeCount(request.attendeeCount());
         // an admin has nobody to approve the booking, so it is confirmed right away
         booking.setBookingStatus(user.getRole().isAdmin() ? BookingStatus.CONFIRMED : BookingStatus.PENDING);
@@ -93,10 +75,7 @@ public class BookingService {
             return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             // two requests passed the check above at the same time; the exclusion constraint rejected the loser
-            if (isOverlapViolation(ex)) {
-                throw new BookingConflictException();
-            }
-            throw ex;
+            throw slotService.translate(ex);
         }
     }
 

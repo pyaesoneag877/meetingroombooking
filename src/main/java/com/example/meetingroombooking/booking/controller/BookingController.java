@@ -2,19 +2,14 @@ package com.example.meetingroombooking.booking.controller;
 
 import com.example.meetingroombooking.booking.dto.*;
 import com.example.meetingroombooking.booking.service.BookingLifecycleService;
+import com.example.meetingroombooking.booking.service.BookingRescheduleService;
 import com.example.meetingroombooking.booking.service.BookingService;
 import com.example.meetingroombooking.common.dto.ApiResult;
 import com.example.meetingroombooking.common.security.IsAdmin;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +21,7 @@ public class BookingController {
 
     private final BookingService bookingService;
     private final BookingLifecycleService lifecycleService;
+    private final BookingRescheduleService rescheduleService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -74,5 +70,11 @@ public class BookingController {
     @IsAdmin
     public ApiResult<BookingResponse> noShow(@PathVariable UUID id) {
         return ApiResult.ok("Booking marked as no-show", lifecycleService.markNoShow(id));
+    }
+
+    @PutMapping("/{id}")
+    public ApiResult<BookingResponse> reschedule(@PathVariable UUID id,
+                                                 @Valid @RequestBody UpdateBookingRequest request) {
+        return ApiResult.ok("Booking updated", rescheduleService.reschedule(id, request));
     }
 }

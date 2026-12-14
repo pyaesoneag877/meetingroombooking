@@ -6,10 +6,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.List;
@@ -212,6 +215,24 @@ public abstract class AbstractApiTest {
             request.contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + reason + "\"}");
         }
         return mockMvc.perform(request);
+    }
+
+    @Autowired
+    protected JdbcTemplate jdbc;
+
+    protected Instant hoursFromNow(long hours) {
+        return Instant.now().plus(Duration.ofHours(hours));
+    }
+
+    // bookings in the past cannot be created through the API, so they are inserted directly
+    protected String insertBooking(String roomId, String userId, Instant start, Instant end, String bookingStatus) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into booking (id, meeting_room_id, user_id, title, start_time, end_time, booking_status)
+                values (?, ?, ?, 'Seeded booking', ?::timestamptz, ?::timestamptz, ?)
+                """, id, UUID.fromString(roomId), UUID.fromString(userId),
+                start.toString(), end.toString(), bookingStatus);
+        return id.toString();
     }
 
     protected static String bearer(String token) {

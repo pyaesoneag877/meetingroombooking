@@ -21,4 +21,12 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                           @Param("start") Instant start,
                           @Param("end") Instant end,
                           @Param("statuses") Collection<BookingStatus> statuses);
+
+    @Query("select count(b) > 0 from Booking b where b.meetingRoom.id = :roomId and b.id <> :excludeId "
+            + "and b.bookingStatus in :statuses and b.startTime < :end and b.endTime > :start")
+    boolean existsOverlapExcluding(@Param("roomId") UUID roomId,
+                                   @Param("excludeId") UUID excludeId,
+                                   @Param("start") Instant start,
+                                   @Param("end") Instant end,
+                                   @Param("statuses") Collection<BookingStatus> statuses);
 }

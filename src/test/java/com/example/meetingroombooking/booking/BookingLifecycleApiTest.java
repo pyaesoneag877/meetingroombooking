@@ -2,17 +2,14 @@ package com.example.meetingroombooking.booking;
 
 import com.example.meetingroombooking.support.AbstractApiTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,9 +30,6 @@ class BookingLifecycleApiTest extends AbstractApiTest {
     private static final String NINE = "2030-06-03T09:00:00Z";
     private static final String TEN = "2030-06-03T10:00:00Z";
     private static final String ELEVEN = "2030-06-03T11:00:00Z";
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     @Test
     void bookingsByStaffArePending_andBookingsByAdminsAreConfirmed() throws Exception {
@@ -454,18 +448,4 @@ class BookingLifecycleApiTest extends AbstractApiTest {
                 .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken())));
     }
 
-    private Instant hoursFromNow(long hours) {
-        return Instant.now().plus(Duration.ofHours(hours));
-    }
-
-    // bookings in the past cannot be created through the API, so they are inserted directly
-    private String insertBooking(String roomId, String userId, Instant start, Instant end, String bookingStatus) {
-        UUID id = UUID.randomUUID();
-        jdbcTemplate.update("""
-                insert into booking (id, meeting_room_id, user_id, title, start_time, end_time, booking_status)
-                values (?, ?, ?, 'Seeded booking', ?::timestamptz, ?::timestamptz, ?)
-                """, id, UUID.fromString(roomId), UUID.fromString(userId),
-                start.toString(), end.toString(), bookingStatus);
-        return id.toString();
-    }
 }
