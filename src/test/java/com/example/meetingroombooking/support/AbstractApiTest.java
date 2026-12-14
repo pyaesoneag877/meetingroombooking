@@ -204,6 +204,16 @@ public abstract class AbstractApiTest {
         return JsonPath.read(response, "$.data.id");
     }
 
+    /** Cancels a booking; a null reason sends no request body at all. */
+    protected ResultActions cancelBooking(TestSession actor, String bookingId, String reason) throws Exception {
+        var request = post("/api/v1/bookings/" + bookingId + "/cancel")
+                .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()));
+        if (reason != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + reason + "\"}");
+        }
+        return mockMvc.perform(request);
+    }
+
     protected static String bearer(String token) {
         return "Bearer " + token;
     }

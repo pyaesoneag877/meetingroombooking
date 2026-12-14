@@ -1,9 +1,6 @@
 package com.example.meetingroombooking.booking.controller;
 
-import com.example.meetingroombooking.booking.dto.BookingHistoryResponse;
-import com.example.meetingroombooking.booking.dto.BookingResponse;
-import com.example.meetingroombooking.booking.dto.CreateBookingRequest;
-import com.example.meetingroombooking.booking.dto.RejectBookingRequest;
+import com.example.meetingroombooking.booking.dto.*;
 import com.example.meetingroombooking.booking.service.BookingLifecycleService;
 import com.example.meetingroombooking.booking.service.BookingService;
 import com.example.meetingroombooking.common.dto.ApiResult;
@@ -57,6 +54,14 @@ public class BookingController {
     public ApiResult<BookingResponse> reject(@PathVariable UUID id,
                                              @Valid @RequestBody RejectBookingRequest request) {
         return ApiResult.ok("Booking rejected", lifecycleService.reject(id, request.reason()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ApiResult<BookingResponse> cancel(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) CancelBookingRequest request) {
+        return ApiResult.ok("Booking cancelled",
+                lifecycleService.cancel(id, request == null ? null : request.reason()));
     }
 
     @PostMapping("/{id}/complete")

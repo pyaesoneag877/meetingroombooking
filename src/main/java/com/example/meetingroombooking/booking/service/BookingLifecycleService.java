@@ -4,6 +4,7 @@ import com.example.meetingroombooking.booking.dto.BookingResponse;
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
+import com.example.meetingroombooking.common.exception.BadRequestException;
 import com.example.meetingroombooking.common.exception.InvalidBookingStateException;
 import com.example.meetingroombooking.common.exception.ResourceNotFoundException;
 import com.example.meetingroombooking.common.security.SecurityUtils;
@@ -26,6 +27,7 @@ public class BookingLifecycleService {
     private final ActorService actorService;
     private final BookingStatusHistoryService historyService;
     private final EntityManager entityManager;
+    private final BookingChangePolicy changePolicy;
 
     @Transactional
     public BookingResponse confirm(UUID id) {
@@ -49,6 +51,36 @@ public class BookingLifecycleService {
         String cleanReason = reason.trim();
         booking.setCancellationReason(cleanReason);
         return changeStatus(booking, BookingStatus.CANCELLED, admin, cleanReason);
+    }
+
+    @Transactional
+    public BookingResponse cancel(UUID id, String reason) {
+        User actor = actorService.requireActiveUser();
+        Booking booking = lockBooking(id);
+
+        boolean isAdmin = actor.getRole().isAdmin();
+        boolean isOwner = booking.getUser().getId().equals(actor.getId());
+        if (!isAdmin && !isOwner) {
+            // do not reveal that someone else's booking exists
+            throw new ResourceNotFoundException("Booking", id);
+        }
+        requireTransition(booking, BookingStatus.CANCELLED);
+
+        String cleanReason = reason == null || reason.isBlank() ? null : reason.trim();
+        if (!isOwner && cleanReason == null) {
+            throw new BadRequestException("A reason is required when cancelling someone else's booking");
+        }
+
+        if (isAdmin) {
+            if (!booking.getEndTime().isAfter(Instant.now())) {
+                throw new InvalidBookingStateException("A booking that has ended can no longer be cancelled");
+            }
+        } else {
+            changePolicy.requireBeforeCutoff(booking, "cancelled");
+        }
+
+        booking.setCancellationReason(cleanReason);
+        return changeStatus(booking, BookingStatus.CANCELLED, actor, cleanReason);
     }
 
     @Transactional

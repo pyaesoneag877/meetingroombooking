@@ -92,9 +92,7 @@ class BookingApiTest extends AbstractApiTest {
         String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
         String bookingId = createBooking(owner, roomId, NINE, TEN, 4);
 
-        // there is no cancel endpoint yet (Day 18)
-        jdbcTemplate.update("update booking set booking_status = 'CANCELLED' where id = ?",
-                UUID.fromString(bookingId));
+        cancelBooking(owner, bookingId, null).andExpect(status().isOk());
 
         postBooking(owner, roomId, NINE, TEN, 4).andExpect(status().isCreated());
     }

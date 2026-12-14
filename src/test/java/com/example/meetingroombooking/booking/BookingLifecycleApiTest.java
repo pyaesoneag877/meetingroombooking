@@ -288,6 +288,155 @@ class BookingLifecycleApiTest extends AbstractApiTest {
         history(owner, bookingId).andExpect(jsonPath("$.data.length()").value(2));
     }
 
+    @Test
+    void owner_cancelsOwnBooking_withoutAReason() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String bookingId = createBooking(staff, roomId, NINE, TEN, 4);
+
+        cancelBooking(staff, bookingId, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.cancellationReason").isEmpty());
+
+        history(staff, bookingId)
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[1].fromStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data[1].toStatus").value("CANCELLED"))
+                .andExpect(jsonPath("$.data[1].changedById").value(staff.userId()));
+    }
+
+    @Test
+    void cancelWithAReason_storesIt_andFreesTheSlot() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String bookingId = createBooking(staff, roomId, NINE, TEN, 4);
+        action(owner, bookingId, "confirm").andExpect(status().isOk());
+
+        cancelBooking(staff, bookingId, "Meeting moved")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cancellationReason").value("Meeting moved"));
+
+        postBooking(staff, roomId, NINE, TEN, 4).andExpect(status().isCreated());
+        history(staff, bookingId)
+                .andExpect(jsonPath("$.data[2].fromStatus").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data[2].reason").value("Meeting moved"));
+    }
+
+    @Test
+    void admin_cancellingSomeoneElsesBooking_needsAReason() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String bookingId = createBooking(staff, roomId, NINE, TEN, 4);
+
+        cancelBooking(owner, bookingId, null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A reason is required when cancelling someone else's booking"));
+
+        cancelBooking(owner, bookingId, "The room is needed for a client visit")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        history(staff, bookingId)
+                .andExpect(jsonPath("$.data[1].changedById").value(owner.userId()));
+    }
+
+    @Test
+    void anotherUserOrOrganization_cannotCancel() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        TestSession otherStaff = createUserAndLogin(owner, "STAFF");
+        TestSession otherOrg = registerOrganization();
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String bookingId = createBooking(staff, roomId, NINE, TEN, 4);
+
+        cancelBooking(otherStaff, bookingId, "mine now").andExpect(status().isNotFound());
+        cancelBooking(otherOrg, bookingId, "hostile").andExpect(status().isNotFound());
+
+        // the booking is untouched
+        history(staff, bookingId).andExpect(jsonPath("$.data.length()").value(1));
+    }
+
+    @Test
+    void owner_cannotCancelWithinTheCutoff_butCanBeforeIt() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        Instant soon = Instant.now().plus(Duration.ofMinutes(30));
+        String tooLate = insertBooking(roomId, staff.userId(), soon, soon.plus(Duration.ofHours(1)), "CONFIRMED");
+        String later = insertBooking(roomId, staff.userId(), hoursFromNow(2), hoursFromNow(3), "CONFIRMED");
+
+        cancelBooking(staff, tooLate, "running late")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BOOKING_CUTOFF_PASSED"))
+                .andExpect(jsonPath("$.message")
+                        .value("A booking can only be cancelled up to 60 minutes before it starts"));
+
+        cancelBooking(staff, later, null).andExpect(status().isOk());
+
+        // an admin is not bound by the cutoff
+        cancelBooking(owner, tooLate, "client emergency").andExpect(status().isOk());
+    }
+
+    @Test
+    void startedBooking_isOnlyCancellableByAnAdmin() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String running = insertBooking(roomId, staff.userId(), hoursFromNow(-1), hoursFromNow(1), "CONFIRMED");
+
+        cancelBooking(staff, running, "leaving early")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BOOKING_CUTOFF_PASSED"));
+        cancelBooking(owner, running, "the room is needed urgently")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+    }
+
+    @Test
+    void endedBooking_cannotBeCancelled_evenByAnAdmin() throws Exception {
+        TestSession owner = registerOrganization();
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String ended = insertBooking(roomId, owner.userId(), hoursFromNow(-3), hoursFromNow(-2), "CONFIRMED");
+
+        cancelBooking(owner, ended, "too late")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_BOOKING_STATE"))
+                .andExpect(jsonPath("$.message").value("A booking that has ended can no longer be cancelled"));
+    }
+
+    @Test
+    void cancelTwice_orCancelAFinishedBooking_isRejected() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String bookingId = createBooking(staff, roomId, NINE, TEN, 4);
+        String completed = insertBooking(roomId, staff.userId(), hoursFromNow(-6), hoursFromNow(-5), "COMPLETED");
+
+        cancelBooking(staff, bookingId, null).andExpect(status().isOk());
+        cancelBooking(staff, bookingId, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("A booking cannot change from CANCELLED to CANCELLED"));
+
+        cancelBooking(staff, completed, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_BOOKING_STATE"));
+    }
+
+    @Test
+    void tooLongReason_returns400() throws Exception {
+        TestSession owner = registerOrganization();
+        TestSession staff = createUserAndLogin(owner, "STAFF");
+        String roomId = createRoom(owner, defaultBranchId(owner), "Room A", 10);
+        String bookingId = createBooking(staff, roomId, NINE, TEN, 4);
+
+        cancelBooking(staff, bookingId, "x".repeat(501))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
     private ResultActions action(TestSession actor, String bookingId, String action) throws Exception {
         return mockMvc.perform(post("/api/v1/bookings/" + bookingId + "/" + action)
                 .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken())));
