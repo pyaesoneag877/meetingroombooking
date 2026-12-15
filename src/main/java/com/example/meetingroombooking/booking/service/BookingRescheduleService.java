@@ -4,6 +4,8 @@ import com.example.meetingroombooking.booking.dto.BookingResponse;
 import com.example.meetingroombooking.booking.dto.UpdateBookingRequest;
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.entity.ResponseStatus;
+import com.example.meetingroombooking.booking.repository.BookingParticipantRepository;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.exception.InvalidBookingStateException;
 import com.example.meetingroombooking.common.exception.ResourceNotFoundException;
@@ -31,6 +33,7 @@ public class BookingRescheduleService {
     private final BookingChangePolicy changePolicy;
     private final BookingStatusHistoryService historyService;
     private final EntityManager entityManager;
+    private final BookingParticipantRepository participantRepository;
 
     @Transactional
     public BookingResponse reschedule(UUID id, UpdateBookingRequest request) {
@@ -96,6 +99,9 @@ public class BookingRescheduleService {
             historyService.record(booking, current, booking.getBookingStatus(), actor,
                     describeMove(oldRoomName, oldStart, oldEnd, room.getRoomName(),
                             request.startTime(), request.endTime(), approvalReset));
+
+            // the invitees agreed to the old slot, so their answers start over
+            participantRepository.resetResponses(booking.getId(), ResponseStatus.NOT_RESPONDED, Instant.now());
         }
         return BookingResponse.from(booking);
     }

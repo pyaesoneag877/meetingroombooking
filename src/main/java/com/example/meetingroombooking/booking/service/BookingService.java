@@ -5,6 +5,7 @@ import com.example.meetingroombooking.booking.dto.BookingResponse;
 import com.example.meetingroombooking.booking.dto.CreateBookingRequest;
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.repository.BookingParticipantRepository;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.enums.Status;
 import com.example.meetingroombooking.common.exception.BadRequestException;
@@ -45,6 +46,7 @@ public class BookingService {
     private final ActorService actorService;
     private final BookingStatusHistoryService historyService;
     private final BookingSlotService slotService;
+    private final BookingParticipantRepository participantRepository;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request) {
@@ -83,7 +85,9 @@ public class BookingService {
     public BookingResponse get(UUID id) {
         AuthenticatedUser actor = SecurityUtils.currentUser();
         return bookingRepository.findByIdAndMeetingRoomBranchOrganizationId(id, actor.organizationId())
-                .filter(booking -> actor.isAdmin() || booking.getUser().getId().equals(actor.userId()))
+                .filter(booking -> actor.isAdmin()
+                        || booking.getUser().getId().equals(actor.userId())
+                        || participantRepository.existsByBookingIdAndUserId(booking.getId(), actor.userId()))
                 .map(BookingResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
     }
