@@ -1,5 +1,7 @@
 package com.example.meetingroombooking.room.service;
 
+import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.enums.Status;
 import com.example.meetingroombooking.common.exception.BadRequestException;
 import com.example.meetingroombooking.common.exception.ConflictException;
@@ -47,6 +49,7 @@ public class MeetingRoomService {
     private final RoomAvailabilityQuery availabilityQuery;
     private final ImageStorage imageStorage;
     private final WorkingHoursPolicy workingHoursPolicy;
+    private final BookingRepository bookingRepository;
 
     @Transactional(readOnly = true)
     public Page<RoomSummaryResponse> list(UUID branchId, Status status, Integer minCapacity, String search,
@@ -179,7 +182,11 @@ public class MeetingRoomService {
         if (newStatus == Status.ACTIVE && room.getBranch().getStatus() != Status.ACTIVE) {
             throw new ConflictException("Activate the branch before activating its rooms");
         }
-        // Day 17: reject INACTIVE while the room still has upcoming bookings
+        if (newStatus == Status.INACTIVE && room.getStatus() == Status.ACTIVE
+                && bookingRepository.existsUpcoming(room.getId(), BookingStatus.OCCUPYING, Instant.now())) {
+            throw new ConflictException("The room still has upcoming bookings; cancel or move them first");
+        }
+
         room.setStatus(newStatus);
         return RoomResponse.from(room);
     }

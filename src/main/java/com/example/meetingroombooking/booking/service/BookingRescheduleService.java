@@ -34,6 +34,7 @@ public class BookingRescheduleService {
     private final BookingStatusHistoryService historyService;
     private final EntityManager entityManager;
     private final BookingParticipantRepository participantRepository;
+    private final BookingEquipmentService equipmentService;
 
     @Transactional
     public BookingResponse reschedule(UUID id, UpdateBookingRequest request) {
@@ -75,6 +76,8 @@ public class BookingRescheduleService {
                 || !request.startTime().equals(oldStart)
                 || !request.endTime().equals(oldEnd);
 
+        boolean roomChanged = !room.getId().equals(oldRoomId);
+
         booking.setMeetingRoom(room);
         booking.setTitle(request.title().trim());
         booking.setPurpose(request.purpose() == null || request.purpose().isBlank()
@@ -95,10 +98,18 @@ public class BookingRescheduleService {
             throw slotService.translate(ex);
         }
 
+        int removedEquipment = 0;
+        if (request.equipment() != null) {
+            equipmentService.apply(booking, room, request.equipment());
+        } else if (roomChanged) {
+            // the items of the old room do not exist in the new one
+            removedEquipment = equipmentService.removeAll(booking);
+        }
+
         if (moved) {
             historyService.record(booking, current, booking.getBookingStatus(), actor,
                     describeMove(oldRoomName, oldStart, oldEnd, room.getRoomName(),
-                            request.startTime(), request.endTime(), approvalReset));
+                            request.startTime(), request.endTime(), approvalReset, removedEquipment));
 
             // the invitees agreed to the old slot, so their answers start over
             participantRepository.resetResponses(booking.getId(), ResponseStatus.NOT_RESPONDED, Instant.now());
@@ -107,9 +118,16 @@ public class BookingRescheduleService {
     }
 
     private String describeMove(String oldRoom, Instant oldStart, Instant oldEnd,
-                                String newRoom, Instant newStart, Instant newEnd, boolean approvalReset) {
+                                String newRoom, Instant newStart, Instant newEnd,
+                                boolean approvalReset, int removedEquipment) {
         String text = "Rescheduled from " + oldRoom + " " + oldStart + " - " + oldEnd
                 + " to " + newRoom + " " + newStart + " - " + newEnd;
-        return approvalReset ? text + " (approval reset)" : text;
+        if (approvalReset) {
+            text += " (approval reset)";
+        }
+        if (removedEquipment > 0) {
+            text += " (equipment selection removed)";
+        }
+        return text;
     }
 }

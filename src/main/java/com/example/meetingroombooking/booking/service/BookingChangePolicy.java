@@ -2,7 +2,9 @@ package com.example.meetingroombooking.booking.service;
 
 import com.example.meetingroombooking.booking.config.BookingProperties;
 import com.example.meetingroombooking.booking.entity.Booking;
+import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.common.exception.BookingCutoffException;
+import com.example.meetingroombooking.common.exception.InvalidBookingStateException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +24,18 @@ public class BookingChangePolicy {
         if (!Instant.now().isBefore(booking.getStartTime().minus(cutoff))) {
             throw new BookingCutoffException("A booking can only be " + action + " up to "
                     + properties.changeCutoffMinutes() + " minutes before it starts");
+        }
+    }
+
+    /** Participants, equipment and similar details can only be edited while the booking is still open. */
+    public void requireOpen(Booking booking, String subject) {
+        BookingStatus status = booking.getBookingStatus();
+        if (status != BookingStatus.PENDING && status != BookingStatus.CONFIRMED) {
+            throw new InvalidBookingStateException(subject
+                    + " can only be changed on pending or confirmed bookings (current status: " + status + ")");
+        }
+        if (!booking.getEndTime().isAfter(Instant.now())) {
+            throw new InvalidBookingStateException("The booking has already ended");
         }
     }
 }

@@ -44,6 +44,7 @@ public class BookingParticipantService {
     private final UserRepository userRepository;
     private final ActorService actorService;
     private final EntityManager entityManager;
+    private final BookingChangePolicy changePolicy;
 
     @Transactional(readOnly = true)
     public List<ParticipantResponse> list(UUID bookingId) {
@@ -62,7 +63,7 @@ public class BookingParticipantService {
     public List<ParticipantResponse> add(UUID bookingId, AddParticipantsRequest request) {
         User actor = actorService.requireActiveUser();
         Booking booking = findManageableBooking(bookingId, actor);
-        requireOpen(booking);
+        changePolicy.requireOpen(booking, "Participants");
 
         List<UUID> userIds = request.userIds() == null ? List.of() : request.userIds();
         List<GuestInvite> guests = request.guests() == null ? List.of() : request.guests();
@@ -127,7 +128,7 @@ public class BookingParticipantService {
     public void remove(UUID bookingId, UUID participantId) {
         User actor = actorService.requireActiveUser();
         Booking booking = findManageableBooking(bookingId, actor);
-        requireOpen(booking);
+        changePolicy.requireOpen(booking, "Participants");
 
         BookingParticipant participant = participantRepository.findByIdAndBookingId(participantId, booking.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Participant", participantId));
@@ -144,7 +145,7 @@ public class BookingParticipantService {
         // only an invited user can answer; anyone else (the organizer included) just gets "not found"
         BookingParticipant participant = participantRepository.findByBookingIdAndUserId(booking.getId(), actor.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", bookingId));
-        requireOpen(booking);
+        changePolicy.requireOpen(booking, "Participants");
 
         participant.setResponseStatus(response);
         return ParticipantResponse.from(participant, false);
@@ -164,18 +165,6 @@ public class BookingParticipantService {
         }
         entityManager.refresh(booking, LockModeType.PESSIMISTIC_WRITE);
         return booking;
-    }
-
-    private void requireOpen(Booking booking) {
-        BookingStatus status = booking.getBookingStatus();
-        if (status != BookingStatus.PENDING && status != BookingStatus.CONFIRMED) {
-            throw new InvalidBookingStateException(
-                    "Participants can only be changed on pending or confirmed bookings (current status: "
-                            + status + ")");
-        }
-        if (!booking.getEndTime().isAfter(Instant.now())) {
-            throw new InvalidBookingStateException("The booking has already ended");
-        }
     }
 
     private static String normalize(String email) {

@@ -29,4 +29,10 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                                    @Param("start") Instant start,
                                    @Param("end") Instant end,
                                    @Param("statuses") Collection<BookingStatus> statuses);
+
+    @Query("select count(b) > 0 from Booking b where b.meetingRoom.id = :roomId "
+            + "and b.bookingStatus in :statuses and b.endTime > :now")
+    boolean existsUpcoming(@Param("roomId") UUID roomId,
+                           @Param("statuses") Collection<BookingStatus> statuses,
+                           @Param("now") Instant now);
 }

@@ -1,6 +1,9 @@
 package com.example.meetingroombooking.room.service;
 
+import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.repository.BookingEquipmentRepository;
 import com.example.meetingroombooking.common.enums.Status;
+import com.example.meetingroombooking.common.exception.ConflictException;
 import com.example.meetingroombooking.common.exception.DuplicateResourceException;
 import com.example.meetingroombooking.common.exception.ResourceNotFoundException;
 import com.example.meetingroombooking.common.security.AuthenticatedUser;
@@ -15,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +28,7 @@ public class MeetingRoomEquipmentService {
 
     private final MeetingRoomEquipmentRepository equipmentRepository;
     private final MeetingRoomRepository roomRepository;
+    private final BookingEquipmentRepository bookingEquipmentRepository;
 
     @Transactional(readOnly = true)
     public List<EquipmentResponse> list(UUID roomId, Status status) {
@@ -76,7 +81,11 @@ public class MeetingRoomEquipmentService {
             throw new DuplicateResourceException("Equipment '" + name + "' already exists in this room");
         }
 
-        // Day 20: reject a quantity lower than what upcoming bookings already reserved
+        int reserved = bookingEquipmentRepository.maxReservedQuantity(id, BookingStatus.OCCUPYING, Instant.now());
+        if (request.quantity() < reserved) {
+            throw new ConflictException("Upcoming bookings reserve up to " + reserved + " of this equipment");
+        }
+
         equipment.setEquipmentName(name);
         equipment.setQuantity(request.quantity());
         if (request.icon() != null) {
@@ -90,7 +99,11 @@ public class MeetingRoomEquipmentService {
         AuthenticatedUser actor = SecurityUtils.currentUser();
         MeetingRoomEquipment equipment = findEquipment(roomId, id, actor);
 
-        // Day 20: reject INACTIVE while upcoming bookings still reserve this equipment
+        if (newStatus == Status.INACTIVE
+                && bookingEquipmentRepository.existsReserved(id, BookingStatus.OCCUPYING, Instant.now())) {
+            throw new ConflictException("Upcoming bookings still reserve this equipment");
+        }
+
         equipment.setStatus(newStatus);
         return EquipmentResponse.from(equipment);
     }

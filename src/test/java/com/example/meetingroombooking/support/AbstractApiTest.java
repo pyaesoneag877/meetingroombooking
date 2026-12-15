@@ -235,6 +235,17 @@ public abstract class AbstractApiTest {
         return id.toString();
     }
 
+    protected String createRoomEquipment(TestSession actor, String roomId, String name, int quantity)
+            throws Exception {
+        String response = mockMvc.perform(post("/api/v1/rooms/" + roomId + "/equipments")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"equipmentName\":\"" + name + "\",\"quantity\":" + quantity + "}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.data.id");
+    }
+
     protected static String bearer(String token) {
         return "Bearer " + token;
     }

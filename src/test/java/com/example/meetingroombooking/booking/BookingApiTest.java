@@ -257,6 +257,20 @@ class BookingApiTest extends AbstractApiTest {
         assertEquals(threads - 1, conflicts, "every other request must be rejected with 409, got " + codes);
     }
 
+    @Test
+    void roomWithUpcomingBookings_cannotBeDeactivated_untilTheyAreGone() throws Exception {
+        TestSession owner = registerOrganization();
+        String roomId = createRoom(owner, defaultBranchId(owner), "Busy Room", 10);
+        String bookingId = createBooking(owner, roomId, NINE, TEN, 4);
+
+        setRoomStatus(owner, roomId, "INACTIVE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+
+        cancelBooking(owner, bookingId, null).andExpect(status().isOk());
+        setRoomStatus(owner, roomId, "INACTIVE").andExpect(status().isOk());
+    }
+
     private ResultActions getBooking(TestSession actor, String bookingId) throws Exception {
         return mockMvc.perform(get("/api/v1/bookings/" + bookingId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(actor.accessToken())));

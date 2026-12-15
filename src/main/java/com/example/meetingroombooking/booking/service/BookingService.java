@@ -47,6 +47,7 @@ public class BookingService {
     private final BookingStatusHistoryService historyService;
     private final BookingSlotService slotService;
     private final BookingParticipantRepository participantRepository;
+    private final BookingEquipmentService equipmentService;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request) {
@@ -74,6 +75,8 @@ public class BookingService {
         try {
             Booking saved = bookingRepository.saveAndFlush(booking);
             historyService.record(saved, null, saved.getBookingStatus(), user, null);
+            // invalid equipment throws and rolls the whole booking back
+            equipmentService.apply(saved, room, request.equipment());
             return BookingResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             // two requests passed the check above at the same time; the exclusion constraint rejected the loser

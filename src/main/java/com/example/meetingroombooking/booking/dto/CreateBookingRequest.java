@@ -1,11 +1,13 @@
 package com.example.meetingroombooking.booking.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record CreateBookingRequest(
@@ -27,5 +29,8 @@ public record CreateBookingRequest(
 
         @NotNull(message = "attendeeCount is required")
         @Min(value = 1, message = "attendeeCount must be at least 1")
-        Integer attendeeCount) {
+        Integer attendeeCount,
+
+        @Size(max = 20, message = "at most 20 equipment items can be selected")
+        List<@NotNull(message = "equipment must not contain null") @Valid EquipmentSelection> equipment) {
 }
