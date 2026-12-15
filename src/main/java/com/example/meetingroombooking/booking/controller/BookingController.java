@@ -1,16 +1,24 @@
 package com.example.meetingroombooking.booking.controller;
 
 import com.example.meetingroombooking.booking.dto.*;
+import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.booking.service.BookingLifecycleService;
+import com.example.meetingroombooking.booking.service.BookingQueryService;
 import com.example.meetingroombooking.booking.service.BookingRescheduleService;
 import com.example.meetingroombooking.booking.service.BookingService;
 import com.example.meetingroombooking.common.dto.ApiResult;
+import com.example.meetingroombooking.common.dto.PageResponse;
 import com.example.meetingroombooking.common.security.IsAdmin;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,6 +30,25 @@ public class BookingController {
     private final BookingService bookingService;
     private final BookingLifecycleService lifecycleService;
     private final BookingRescheduleService rescheduleService;
+    private final BookingQueryService queryService;
+
+    @GetMapping
+    public ApiResult<PageResponse<BookingResponse>> list(
+            @RequestParam(name = "scope", defaultValue = "MINE") BookingScope scope,
+            @RequestParam(name = "status", required = false) List<BookingStatus> status,
+            @RequestParam(name = "roomId", required = false) UUID roomId,
+            @RequestParam(name = "branchId", required = false) UUID branchId,
+            @RequestParam(name = "dateFrom", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(name = "dateTo", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(name = "timing", required = false) BookingTiming timing,
+            @RequestParam(name = "q", required = false) String search,
+            @RequestParam(name = "userId", required = false) UUID userId,
+            @PageableDefault(size = 20, sort = "startTime", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResult.ok(PageResponse.from(queryService.list(
+                scope, status, roomId, branchId, dateFrom, dateTo, timing, search, userId, pageable)));
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

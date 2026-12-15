@@ -28,6 +28,7 @@ public class BookingLifecycleService {
     private final BookingStatusHistoryService historyService;
     private final EntityManager entityManager;
     private final BookingChangePolicy changePolicy;
+    private final BookingViewAssembler assembler;
 
     @Transactional
     public BookingResponse confirm(UUID id) {
@@ -125,6 +126,6 @@ public class BookingLifecycleService {
         BookingStatus previous = booking.getBookingStatus();
         booking.setBookingStatus(target);
         historyService.record(booking, previous, target, actor, reason);
-        return BookingResponse.from(booking);
+        return assembler.toResponse(booking);
     }
 }

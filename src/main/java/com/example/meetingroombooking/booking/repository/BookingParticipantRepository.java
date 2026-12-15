@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,4 +36,13 @@ public interface BookingParticipantRepository extends JpaRepository<BookingParti
     int resetResponses(@Param("bookingId") UUID bookingId,
                        @Param("reset") ResponseStatus reset,
                        @Param("now") Instant now);
+
+    @Query("select p.booking.id as bookingId, count(p) as total from BookingParticipant p "
+            + "where p.booking.id in :bookingIds group by p.booking.id")
+    List<ParticipantCountProjection> countByBookingIds(@Param("bookingIds") Collection<UUID> bookingIds);
+
+    @Query("select p.booking.id as bookingId, p.responseStatus as answer from BookingParticipant p "
+            + "where p.booking.id in :bookingIds and p.user.id = :userId")
+    List<MyAnswerProjection> findAnswersOfUser(@Param("bookingIds") Collection<UUID> bookingIds,
+                                               @Param("userId") UUID userId);
 }

@@ -48,6 +48,7 @@ public class BookingService {
     private final BookingSlotService slotService;
     private final BookingParticipantRepository participantRepository;
     private final BookingEquipmentService equipmentService;
+    private final BookingViewAssembler assembler;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request) {
@@ -77,7 +78,7 @@ public class BookingService {
             historyService.record(saved, null, saved.getBookingStatus(), user, null);
             // invalid equipment throws and rolls the whole booking back
             equipmentService.apply(saved, room, request.equipment());
-            return BookingResponse.from(saved);
+            return assembler.toResponse(saved);
         } catch (DataIntegrityViolationException ex) {
             // two requests passed the check above at the same time; the exclusion constraint rejected the loser
             throw slotService.translate(ex);
@@ -91,7 +92,7 @@ public class BookingService {
                 .filter(booking -> actor.isAdmin()
                         || booking.getUser().getId().equals(actor.userId())
                         || participantRepository.existsByBookingIdAndUserId(booking.getId(), actor.userId()))
-                .map(BookingResponse::from)
+                .map(assembler::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
     }
 

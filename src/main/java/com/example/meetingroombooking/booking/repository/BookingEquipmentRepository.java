@@ -36,4 +36,8 @@ public interface BookingEquipmentRepository extends JpaRepository<BookingEquipme
     boolean existsReserved(@Param("equipmentId") UUID equipmentId,
                            @Param("statuses") Collection<BookingStatus> statuses,
                            @Param("now") Instant now);
+
+    @Query("select be from BookingEquipment be join fetch be.equipment e "
+            + "where be.booking.id in :bookingIds order by e.equipmentName asc")
+    List<BookingEquipment> findByBookingIds(@Param("bookingIds") Collection<UUID> bookingIds);
 }

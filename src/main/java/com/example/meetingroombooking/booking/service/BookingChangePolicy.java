@@ -18,10 +18,14 @@ public class BookingChangePolicy {
 
     private final BookingProperties properties;
 
+    public boolean isBeforeCutoff(Booking booking) {
+        Duration cutoff = Duration.ofMinutes(properties.changeCutoffMinutes());
+        return Instant.now().isBefore(booking.getStartTime().minus(cutoff));
+    }
+
     /** @param action the past participle used in the message, e.g. "cancelled" or "rescheduled" */
     public void requireBeforeCutoff(Booking booking, String action) {
-        Duration cutoff = Duration.ofMinutes(properties.changeCutoffMinutes());
-        if (!Instant.now().isBefore(booking.getStartTime().minus(cutoff))) {
+        if (!isBeforeCutoff(booking)) {
             throw new BookingCutoffException("A booking can only be " + action + " up to "
                     + properties.changeCutoffMinutes() + " minutes before it starts");
         }

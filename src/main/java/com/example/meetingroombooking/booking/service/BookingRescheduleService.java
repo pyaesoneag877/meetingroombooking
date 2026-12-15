@@ -35,6 +35,7 @@ public class BookingRescheduleService {
     private final EntityManager entityManager;
     private final BookingParticipantRepository participantRepository;
     private final BookingEquipmentService equipmentService;
+    private final BookingViewAssembler assembler;
 
     @Transactional
     public BookingResponse reschedule(UUID id, UpdateBookingRequest request) {
@@ -114,7 +115,7 @@ public class BookingRescheduleService {
             // the invitees agreed to the old slot, so their answers start over
             participantRepository.resetResponses(booking.getId(), ResponseStatus.NOT_RESPONDED, Instant.now());
         }
-        return BookingResponse.from(booking);
+        return assembler.toResponse(booking);
     }
 
     private String describeMove(String oldRoom, Instant oldStart, Instant oldEnd,
