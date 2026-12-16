@@ -14,6 +14,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -106,6 +107,18 @@ public class BookingLifecycleService {
         return changeStatus(booking, BookingStatus.NO_SHOW, admin, null);
     }
 
+    /** Moves a booking the caller has already loaded, locked and authorised (used for bulk actions). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void transition(Booking booking, BookingStatus target, User actor, String reason) {
+        requireTransition(booking, target);
+        BookingStatus previous = booking.getBookingStatus();
+        booking.setBookingStatus(target);
+        if (target == BookingStatus.CANCELLED) {
+            booking.setCancellationReason(reason);
+        }
+        historyService.record(booking, previous, target, actor, reason);
+    }
+
     private Booking lockBooking(UUID id) {
         Booking booking = bookingRepository
                 .findByIdAndMeetingRoomBranchOrganizationId(id, SecurityUtils.currentOrganizationId())
@@ -125,6 +138,10 @@ public class BookingLifecycleService {
     private BookingResponse changeStatus(Booking booking, BookingStatus target, User actor, String reason) {
         BookingStatus previous = booking.getBookingStatus();
         booking.setBookingStatus(target);
+        if (target == BookingStatus.CANCELLED && booking.getBookingSeries() != null) {
+            // one occurrence leaves the pattern of its series
+            booking.setSeriesException(true);
+        }
         historyService.record(booking, previous, target, actor, reason);
         return assembler.toResponse(booking);
     }

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 
 @Component
 @RequiredArgsConstructor
@@ -107,5 +108,16 @@ public class WorkingHoursPolicy {
                 .map(Organization::getTimeZone)
                 .map(ZoneId::of)
                 .orElse(ZoneId.of("UTC"));
+    }
+
+    /** Loads the branch's opening hours once, for checking many slots cheaply (no hours means closed). */
+    public BiPredicate<Instant, Instant> openCheck(UUID branchId, UUID organizationId) {
+        List<BranchWorkingHours> rows = workingHoursRepository.findByBranchId(branchId);
+        if (rows.isEmpty()) {
+            return (start, end) -> false;
+        }
+        Map<DayOfWeek, BranchWorkingHours> week = toWeek(rows);
+        ZoneId zone = zoneOf(organizationId);
+        return (start, end) -> fits(week, zone, start, end);
     }
 }

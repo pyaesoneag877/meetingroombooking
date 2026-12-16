@@ -29,5 +29,7 @@ public record BookingResponse(
         boolean canCancel,
         boolean canReschedule,
         boolean canEdit,
-        boolean canApprove) {
+        boolean canApprove,
+        UUID seriesId,
+        boolean seriesException) {
 }

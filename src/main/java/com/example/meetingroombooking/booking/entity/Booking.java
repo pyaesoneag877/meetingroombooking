@@ -51,4 +51,12 @@ public class Booking extends BaseEntity {
 
     @Column(name = "cancellation_reason", columnDefinition = "text")
     private String cancellationReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_series_id")
+    private BookingSeries bookingSeries;
+
+    // true once this occurrence has been moved or cancelled on its own
+    @Column(name = "is_exception", nullable = false)
+    private boolean seriesException;
 }

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,4 +37,6 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
     boolean existsUpcoming(@Param("roomId") UUID roomId,
                            @Param("statuses") Collection<BookingStatus> statuses,
                            @Param("now") Instant now);
+
+    List<Booking> findByBookingSeriesIdOrderByStartTimeAsc(UUID seriesId);
 }

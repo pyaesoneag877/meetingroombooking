@@ -38,21 +38,34 @@ public class BookingSlotService {
     @Transactional(propagation = Propagation.MANDATORY)
     public MeetingRoom prepare(UUID roomId, UUID organizationId, int attendeeCount, Instant start, Instant end) {
         validateTimes(start, end);
+        MeetingRoom room = findBookableRoom(roomId, organizationId, attendeeCount);
+        workingHoursPolicy.requireOpen(room.getBranch().getId(), organizationId, start, end);
+        return lockRoom(room);
+    }
 
+    /** The room checks that single bookings and series share, optionally locking the room. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public MeetingRoom bookableRoom(UUID roomId, UUID organizationId, int attendeeCount, boolean lock) {
+        MeetingRoom room = findBookableRoom(roomId, organizationId, attendeeCount);
+        return lock ? lockRoom(room) : room;
+    }
+
+    private MeetingRoom findBookableRoom(UUID roomId, UUID organizationId, int attendeeCount) {
         MeetingRoom room = roomRepository.findByIdAndBranchOrganizationId(roomId, organizationId)
                 .filter(found -> found.getStatus() == Status.ACTIVE
                         && found.getBranch().getStatus() == Status.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Meeting room", roomId));
-
         if (attendeeCount > room.getCapacity()) {
             throw new BadRequestException("The room holds at most " + room.getCapacity() + " people");
         }
-        workingHoursPolicy.requireOpen(room.getBranch().getId(), organizationId, start, end);
+        return room;
+    }
 
-        // a concurrent request for this room waits here until the first one commits, then sees that
-        // booking in the overlap check and gets a clean 409
+    // a concurrent request for this room waits here until the first one commits, then sees that
+    // booking in the overlap check and gets a clean 409
+    private MeetingRoom lockRoom(MeetingRoom room) {
         return roomRepository.findWithLockById(room.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Meeting room", roomId));
+                .orElseThrow(() -> new ResourceNotFoundException("Meeting room", room.getId()));
     }
 
     /** @param excludeBookingId a booking that must not count as a conflict (the one being moved), or null */

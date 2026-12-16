@@ -87,6 +87,11 @@ public class BookingRescheduleService {
         booking.setEndTime(request.endTime());
         booking.setAttendeeCount(request.attendeeCount());
 
+        if (booking.getBookingSeries() != null) {
+            // this occurrence no longer follows the pattern of its series
+            booking.setSeriesException(true);
+        }
+
         // the approval was for the old slot: an ordinary user moving a confirmed booking needs approval again
         boolean approvalReset = moved && !isAdmin && current == BookingStatus.CONFIRMED;
         if (approvalReset) {

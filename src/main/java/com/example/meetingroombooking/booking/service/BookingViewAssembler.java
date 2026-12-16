@@ -102,6 +102,8 @@ public class BookingViewAssembler {
                 canCancel,
                 canReschedule,
                 canEdit,
-                canApprove);
+                canApprove,
+                booking.getBookingSeries() != null ? booking.getBookingSeries().getId() : null,
+                booking.isSeriesException());
     }
 }
