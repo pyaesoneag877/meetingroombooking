@@ -19,6 +19,7 @@ public class JobLock {
     public static final long SERIES_STATUS = 910_003L;
     public static final long TOKEN_CLEANUP = 910_004L;
     public static final long FILE_RETRY = 910_005L;
+    public static final long NOTIFICATION_CLEANUP = 910_006L;
 
     private final EntityManager entityManager;
 

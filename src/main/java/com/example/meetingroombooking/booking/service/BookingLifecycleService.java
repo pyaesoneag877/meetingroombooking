@@ -3,6 +3,7 @@ package com.example.meetingroombooking.booking.service;
 import com.example.meetingroombooking.booking.dto.BookingResponse;
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.event.BookingStatusChangedEvent;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.exception.BadRequestException;
 import com.example.meetingroombooking.common.exception.InvalidBookingStateException;
@@ -13,6 +14,7 @@ import com.example.meetingroombooking.user.service.ActorService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,7 @@ public class BookingLifecycleService {
     private final EntityManager entityManager;
     private final BookingChangePolicy changePolicy;
     private final BookingViewAssembler assembler;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public BookingResponse confirm(UUID id) {
@@ -143,6 +146,7 @@ public class BookingLifecycleService {
             booking.setSeriesException(true);
         }
         historyService.record(booking, previous, target, actor, reason);
+        events.publishEvent(new BookingStatusChangedEvent(booking.getId(), actor.getId(), previous, target, reason));
         return assembler.toResponse(booking);
     }
 }

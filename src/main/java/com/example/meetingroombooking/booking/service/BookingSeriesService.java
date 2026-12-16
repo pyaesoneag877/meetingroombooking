@@ -10,6 +10,7 @@ import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingSeries;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.booking.entity.Frequency;
+import com.example.meetingroombooking.booking.event.SeriesChangedEvent;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.booking.repository.BookingSeriesRepository;
 import com.example.meetingroombooking.common.exception.BadRequestException;
@@ -27,6 +28,7 @@ import com.example.meetingroombooking.user.service.ActorService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +65,7 @@ public class BookingSeriesService {
     private final BookingViewAssembler assembler;
     private final ActorService actorService;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public CreateSeriesResponse create(CreateBookingSeriesRequest request) {
@@ -147,6 +150,8 @@ public class BookingSeriesService {
         }
 
         BookingSeriesResponse response = BookingSeriesResponse.from(series, assembler.toResponses(created));
+        events.publishEvent(new SeriesChangedEvent(
+                series.getId(), actor.getId(), SeriesChangedEvent.Kind.CREATED, created.size(), null));
         return new CreateSeriesResponse(false, response, plan, available, unavailable);
     }
 
@@ -193,6 +198,10 @@ public class BookingSeriesService {
             cancelled++;
         }
         series.setBookingStatus(BookingStatus.CANCELLED);
+        if (cancelled > 0) {
+            events.publishEvent(new SeriesChangedEvent(
+                    series.getId(), actor.getId(), SeriesChangedEvent.Kind.CANCELLED, cancelled, cleanReason));
+        }
         return new SeriesActionResponse(cancelled, kept, toResponse(series));
     }
 
@@ -225,6 +234,10 @@ public class BookingSeriesService {
         }
         if (series.getBookingStatus() == BookingStatus.PENDING) {
             series.setBookingStatus(BookingStatus.CONFIRMED);
+        }
+        if (confirmed > 0) {
+            events.publishEvent(new SeriesChangedEvent(
+                    series.getId(), admin.getId(), SeriesChangedEvent.Kind.CONFIRMED, confirmed, null));
         }
         return new SeriesActionResponse(confirmed, skipped, toResponse(series));
     }

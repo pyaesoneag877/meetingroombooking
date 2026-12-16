@@ -2,10 +2,12 @@ package com.example.meetingroombooking.booking.service;
 
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.event.BookingStatusChangedEvent;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.booking.repository.BookingSeriesRepository;
 import com.example.meetingroombooking.common.job.JobLock;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ public class BookingMaintenanceService {
     private final BookingSeriesRepository seriesRepository;
     private final BookingLifecycleService lifecycleService;
     private final JobLock jobLock;
+    private final ApplicationEventPublisher events;
 
     /** CONFIRMED bookings whose end time has passed become COMPLETED. */
     @Transactional
@@ -54,6 +57,8 @@ public class BookingMaintenanceService {
                 // like any occurrence that is cancelled on its own, it has left the pattern of its series
                 booking.setSeriesException(true);
             }
+            events.publishEvent(new BookingStatusChangedEvent(
+                    booking.getId(), null, BookingStatus.PENDING, BookingStatus.CANCELLED, EXPIRED_REASON));
         }
         return batch.size();
     }

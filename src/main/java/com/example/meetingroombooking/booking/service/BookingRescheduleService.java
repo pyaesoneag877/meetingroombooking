@@ -5,6 +5,7 @@ import com.example.meetingroombooking.booking.dto.UpdateBookingRequest;
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.booking.entity.ResponseStatus;
+import com.example.meetingroombooking.booking.event.BookingRescheduledEvent;
 import com.example.meetingroombooking.booking.repository.BookingParticipantRepository;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.exception.InvalidBookingStateException;
@@ -16,6 +17,7 @@ import com.example.meetingroombooking.user.service.ActorService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ public class BookingRescheduleService {
     private final BookingParticipantRepository participantRepository;
     private final BookingEquipmentService equipmentService;
     private final BookingViewAssembler assembler;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public BookingResponse reschedule(UUID id, UpdateBookingRequest request) {
@@ -119,6 +122,7 @@ public class BookingRescheduleService {
 
             // the invitees agreed to the old slot, so their answers start over
             participantRepository.resetResponses(booking.getId(), ResponseStatus.NOT_RESPONDED, Instant.now());
+            events.publishEvent(new BookingRescheduledEvent(booking.getId(), actor.getId(), approvalReset));
         }
         return assembler.toResponse(booking);
     }

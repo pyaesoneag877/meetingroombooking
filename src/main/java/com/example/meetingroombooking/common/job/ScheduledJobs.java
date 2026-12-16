@@ -46,6 +46,7 @@ public class ScheduledJobs {
     @Scheduled(cron = "${app.jobs.token-cleanup-cron:0 15 3 * * *}", zone = "UTC")
     public void cleanUpTokens() {
         run("purge expired refresh tokens", housekeeping::purgeExpiredRefreshTokens);
+        run("purge read notifications", housekeeping::purgeReadNotifications);
     }
 
     // keeps asking for batches while they come back full, but never forever

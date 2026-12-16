@@ -5,6 +5,7 @@ import com.example.meetingroombooking.booking.dto.BookingResponse;
 import com.example.meetingroombooking.booking.dto.CreateBookingRequest;
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
+import com.example.meetingroombooking.booking.event.BookingCreatedEvent;
 import com.example.meetingroombooking.booking.repository.BookingParticipantRepository;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.enums.Status;
@@ -21,6 +22,7 @@ import com.example.meetingroombooking.user.entity.User;
 import com.example.meetingroombooking.user.repository.UserRepository;
 import com.example.meetingroombooking.user.service.ActorService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +51,7 @@ public class BookingService {
     private final BookingParticipantRepository participantRepository;
     private final BookingEquipmentService equipmentService;
     private final BookingViewAssembler assembler;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request) {
@@ -78,6 +81,7 @@ public class BookingService {
             historyService.record(saved, null, saved.getBookingStatus(), user, null);
             // invalid equipment throws and rolls the whole booking back
             equipmentService.apply(saved, room, request.equipment());
+            events.publishEvent(new BookingCreatedEvent(saved.getId(), user.getId()));
             return assembler.toResponse(saved);
         } catch (DataIntegrityViolationException ex) {
             // two requests passed the check above at the same time; the exclusion constraint rejected the loser

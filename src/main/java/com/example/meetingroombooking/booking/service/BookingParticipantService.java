@@ -7,6 +7,7 @@ import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingParticipant;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.booking.entity.ResponseStatus;
+import com.example.meetingroombooking.booking.event.ParticipantsInvitedEvent;
 import com.example.meetingroombooking.booking.repository.BookingParticipantRepository;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
 import com.example.meetingroombooking.common.enums.Status;
@@ -22,6 +23,7 @@ import com.example.meetingroombooking.user.service.ActorService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +47,7 @@ public class BookingParticipantService {
     private final ActorService actorService;
     private final EntityManager entityManager;
     private final BookingChangePolicy changePolicy;
+    private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public List<ParticipantResponse> list(UUID bookingId) {
@@ -121,6 +124,16 @@ public class BookingParticipantService {
         }
 
         participantRepository.saveAllAndFlush(created);
+        List<UUID> invitedUserIds = created.stream()
+                .filter(participant -> participant.getUser() != null)
+                .map(participant -> participant.getUser().getId())
+                .toList();
+        List<ParticipantsInvitedEvent.GuestContact> invitedGuests = created.stream()
+                .filter(participant -> participant.getUser() == null)
+                .map(participant -> new ParticipantsInvitedEvent.GuestContact(
+                        participant.getGuestName(), participant.getGuestEmail()))
+                .toList();
+        events.publishEvent(new ParticipantsInvitedEvent(booking.getId(), actor.getId(), invitedUserIds, invitedGuests));
         return created.stream().map(participant -> ParticipantResponse.from(participant, true)).toList();
     }
 
