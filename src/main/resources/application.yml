@@ -36,6 +36,13 @@ management:
         include: health,info
 
 app:
+  jobs:
+    enabled: true
+    batch-size: 100
+    initial-delay: PT30S
+    booking-maintenance-interval: PT1M
+    file-retry-interval: PT10M
+    token-cleanup-cron: "0 15 3 * * *"
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
     access-token-minutes: 15

@@ -6,5 +6,7 @@ spring:
     password: test
 
 app:
+  jobs:
+    enabled: false
   jwt:
     secret: test-secret-test-secret-test-secret-test-secret

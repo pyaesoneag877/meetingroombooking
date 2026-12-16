@@ -2,8 +2,11 @@ package com.example.meetingroombooking.booking.repository;
 
 import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -39,4 +42,18 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
                            @Param("now") Instant now);
 
     List<Booking> findByBookingSeriesIdOrderByStartTimeAsc(UUID seriesId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.bookingStatus = :status and b.endTime <= :now "
+            + "order by b.startTime asc, b.id asc")
+    List<Booking> lockEnded(@Param("status") BookingStatus status,
+                            @Param("now") Instant now,
+                            Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.bookingStatus = :status and b.startTime <= :now "
+            + "order by b.startTime asc, b.id asc")
+    List<Booking> lockStarted(@Param("status") BookingStatus status,
+                              @Param("now") Instant now,
+                              Pageable pageable);
 }

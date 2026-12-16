@@ -12,6 +12,9 @@ public enum BookingStatus {
     /** The statuses that keep a room (and its equipment) occupied. */
     public static final List<BookingStatus> OCCUPYING = List.of(PENDING, CONFIRMED);
 
+    /** The statuses of a booking that actually took place. */
+    public static final List<BookingStatus> HAPPENED = List.of(COMPLETED, NO_SHOW);
+
     public boolean canTransitionTo(BookingStatus target) {
         return switch (this) {
             case PENDING -> target == CONFIRMED || target == CANCELLED;

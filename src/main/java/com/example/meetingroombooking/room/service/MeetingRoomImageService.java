@@ -6,6 +6,7 @@ import com.example.meetingroombooking.common.exception.ConflictException;
 import com.example.meetingroombooking.common.exception.ResourceNotFoundException;
 import com.example.meetingroombooking.common.security.AuthenticatedUser;
 import com.example.meetingroombooking.common.security.SecurityUtils;
+import com.example.meetingroombooking.common.storage.FileDeletionService;
 import com.example.meetingroombooking.common.storage.ImageFileValidator;
 import com.example.meetingroombooking.common.storage.ImageStorage;
 import com.example.meetingroombooking.room.dto.ImageResponse;
@@ -39,6 +40,7 @@ public class MeetingRoomImageService {
     private final MeetingRoomRepository roomRepository;
     private final ImageStorage imageStorage;
     private final ImageFileValidator imageFileValidator;
+    private final FileDeletionService fileDeletionService;
 
     @Transactional(readOnly = true)
     public List<ImageResponse> list(UUID roomId) {
@@ -155,6 +157,12 @@ public class MeetingRoomImageService {
             imageStorage.delete(storageKey);
         } catch (RuntimeException ex) {
             log.warn("Could not delete stored image {}: {}", storageKey, ex.getMessage());
+            try {
+                // the retry job will try again later
+                fileDeletionService.remember(storageKey, ex.getMessage());
+            } catch (RuntimeException rememberFailure) {
+                log.error("Could not schedule a retry for stored image {}", storageKey, rememberFailure);
+            }
         }
     }
 
