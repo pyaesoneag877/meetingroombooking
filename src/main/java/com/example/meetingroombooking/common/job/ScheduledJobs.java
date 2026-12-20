@@ -3,6 +3,7 @@ package com.example.meetingroombooking.common.job;
 import com.example.meetingroombooking.booking.service.BookingMaintenanceService;
 import com.example.meetingroombooking.common.storage.FileDeletionService;
 import com.example.meetingroombooking.notification.email.EmailDispatchService;
+import com.example.meetingroombooking.notification.service.ReminderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ public class ScheduledJobs {
     private final HousekeepingService housekeeping;
     private final FileDeletionService fileDeletion;
     private final EmailDispatchService emailDispatch;
+    private final ReminderService reminders;
 
     @Value("${app.jobs.batch-size:100}")
     private int batchSize;
@@ -37,6 +39,7 @@ public class ScheduledJobs {
         run("complete finished bookings", () -> drain(bookingMaintenance::completeFinishedBookings));
         run("expire unapproved bookings", () -> drain(bookingMaintenance::expireUnapprovedBookings));
         run("refresh series statuses", bookingMaintenance::refreshSeriesStatuses);
+        run("send booking reminders", () -> drain(reminders::sendDueReminders));
     }
 
     @Scheduled(initialDelayString = "${app.jobs.initial-delay:PT30S}",

@@ -89,6 +89,10 @@ public class BookingRescheduleService {
         booking.setStartTime(request.startTime());
         booking.setEndTime(request.endTime());
         booking.setAttendeeCount(request.attendeeCount());
+        if (moved) {
+            // the old reminder was for the old slot
+            booking.setReminderSentAt(null);
+        }
 
         if (booking.getBookingSeries() != null) {
             // this occurrence no longer follows the pattern of its series

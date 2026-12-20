@@ -232,7 +232,7 @@ public class BookingNotificationListener {
         return new Context(booking, booking.getUser(), room.getRoomName(), when(booking, zone), organization.getId());
     }
 
-    private static String when(Booking booking, ZoneId zone) {
+    static String when(Booking booking, ZoneId zone) {
         ZonedDateTime start = booking.getStartTime().atZone(zone);
         ZonedDateTime end = booking.getEndTime().atZone(zone);
         return start.format(DATE) + " " + start.format(TIME) + "-" + end.format(TIME) + " (" + zone.getId() + ")";

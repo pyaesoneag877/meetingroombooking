@@ -59,4 +59,8 @@ public class Booking extends BaseEntity {
     // true once this occurrence has been moved or cancelled on its own
     @Column(name = "is_exception", nullable = false)
     private boolean seriesException;
+
+    // when the "starting soon" reminder was sent; cleared when the booking is moved
+    @Column(name = "reminder_sent_at")
+    private Instant reminderSentAt;
 }

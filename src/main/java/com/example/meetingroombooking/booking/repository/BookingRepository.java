@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.QueryHint;
+import org.springframework.data.jpa.repository.QueryHints;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -56,4 +58,14 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
     List<Booking> lockStarted(@Param("status") BookingStatus status,
                               @Param("now") Instant now,
                               Pageable pageable);
+
+    /** Confirmed bookings starting inside the window that were not reminded yet; rows another server holds are skipped. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+    @Query("select b from Booking b where b.bookingStatus = :status and b.reminderSentAt is null "
+            + "and b.startTime > :now and b.startTime <= :windowEnd order by b.startTime asc, b.id asc")
+    List<Booking> lockDueReminders(@Param("status") BookingStatus status,
+                                   @Param("now") Instant now,
+                                   @Param("windowEnd") Instant windowEnd,
+                                   Pageable pageable);
 }
