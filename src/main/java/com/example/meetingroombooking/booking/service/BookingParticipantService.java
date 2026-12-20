@@ -7,6 +7,7 @@ import com.example.meetingroombooking.booking.entity.Booking;
 import com.example.meetingroombooking.booking.entity.BookingParticipant;
 import com.example.meetingroombooking.booking.entity.BookingStatus;
 import com.example.meetingroombooking.booking.entity.ResponseStatus;
+import com.example.meetingroombooking.booking.event.ParticipantRespondedEvent;
 import com.example.meetingroombooking.booking.event.ParticipantsInvitedEvent;
 import com.example.meetingroombooking.booking.repository.BookingParticipantRepository;
 import com.example.meetingroombooking.booking.repository.BookingRepository;
@@ -160,7 +161,11 @@ public class BookingParticipantService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", bookingId));
         changePolicy.requireOpen(booking, "Participants");
 
+        ResponseStatus before = participant.getResponseStatus();
         participant.setResponseStatus(response);
+        if (before != response) {
+            events.publishEvent(new ParticipantRespondedEvent(booking.getId(), actor.getName(), response));
+        }
         return ParticipantResponse.from(participant, false);
     }
 

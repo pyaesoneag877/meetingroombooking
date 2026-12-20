@@ -10,9 +10,11 @@ import org.springframework.web.util.HtmlUtils;
 public class EmailComposer {
 
     private final String frontendUrl;
+    private final GuestLinkResolver guestLinks;
 
-    public EmailComposer(@Value("${app.frontend-url}") String frontendUrl) {
+    public EmailComposer(@Value("${app.frontend-url}") String frontendUrl, GuestLinkResolver guestLinks) {
         this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+        this.guestLinks = guestLinks;
     }
 
     public EmailMessage compose(Notification notification) {
@@ -20,13 +22,15 @@ public class EmailComposer {
                 ? "there" : notification.getRecipientName().trim();
         String message = notification.getMessage() == null ? "" : notification.getMessage();
         // an outside guest has no account, so there is nothing to open for them yet
-        String link = notification.getUser() != null && notification.getBooking() != null
+        boolean forUser = notification.getUser() != null && notification.getBooking() != null;
+        String link = forUser
                 ? frontendUrl + "/bookings/" + notification.getBooking().getId()
-                : null;
+                : guestLinks.linkFor(notification);
+        String linkLabel = forUser ? "View the booking" : "Respond to the invitation";
 
         StringBuilder text = new StringBuilder("Hello ").append(name).append(",\n\n").append(message).append('\n');
         if (link != null) {
-            text.append("\nView the booking: ").append(link).append('\n');
+            text.append('\n').append(linkLabel).append(": ").append(link).append('\n');
         }
         text.append("\n--\nMeeting Room Booking\n");
 
@@ -34,7 +38,7 @@ public class EmailComposer {
                 .append("<p>Hello ").append(escape(name)).append(",</p>")
                 .append("<p>").append(escape(message).replace("\n", "<br>")).append("</p>");
         if (link != null) {
-            html.append("<p><a href=\"").append(escape(link)).append("\">View the booking</a></p>");
+            html.append("<p><a href=\"").append(escape(link)).append("\">").append(linkLabel).append("</a></p>");
         }
         html.append("<hr><p style=\"color:#888;font-size:12px;\">Meeting Room Booking</p></body></html>");
 

@@ -50,6 +50,9 @@ management:
         include: health,info
 
 app:
+  rsvp:
+    secret: ${RSVP_SECRET:dev-only-rsvp-secret-change-me-dev-only-rsvp-secret}
+    rate-limit-per-minute: 30
   reminders:
     lead-minutes: 60
   frontend-url: http://localhost:5173

@@ -24,6 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import com.example.meetingroombooking.booking.entity.ResponseStatus;
+import com.example.meetingroombooking.booking.event.ParticipantRespondedEvent;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -112,7 +114,7 @@ public class BookingNotificationListener {
                     NotificationType.BOOKING_UPDATED, booking, "Booking updated", moved + " Please respond again.");
 
             notifications.emailGuests(guestContacts(booking), NotificationType.BOOKING_UPDATED, booking,
-                    "Booking updated", moved + " Please check the new time.");
+                    "Booking updated", moved + " Please respond again.");
             if (!byOrganizer) {
                 notifications.notifyUsers(List.of(c.organizer()), NotificationType.BOOKING_UPDATED, booking,
                         "Booking rescheduled", nameOf(actor) + " rescheduled " + moved);
@@ -188,6 +190,22 @@ public class BookingNotificationListener {
             }
         }));
     }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void onParticipantResponded(ParticipantRespondedEvent event) {
+        safely("participant responded", () -> bookingRepository.findById(event.bookingId()).ifPresent(booking -> {
+            Context c = context(booking);
+            if (c.organizer().getStatus() != Status.ACTIVE) {
+                return;
+            }
+            String verb = event.response() == ResponseStatus.ACCEPTED ? "accepted" : "declined";
+            notifications.notifyUsers(List.of(c.organizer()), NotificationType.PARTICIPANT_RESPONDED, booking,
+                    "Invitation " + verb,
+                    event.responderName() + " " + verb + " your invitation to " + c.label()
+                            + " (" + c.when() + ").");
+        }));
+    }
+
 
     private void notifyCancelled(BookingStatusChangedEvent event, Context c, boolean byOrganizer) {
         Booking booking = c.booking();

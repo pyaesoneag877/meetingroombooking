@@ -45,4 +45,6 @@ public interface BookingParticipantRepository extends JpaRepository<BookingParti
             + "where p.booking.id in :bookingIds and p.user.id = :userId")
     List<MyAnswerProjection> findAnswersOfUser(@Param("bookingIds") Collection<UUID> bookingIds,
                                                @Param("userId") UUID userId);
+
+    Optional<BookingParticipant> findByBookingIdAndGuestEmailIgnoreCase(UUID bookingId, String guestEmail);
 }

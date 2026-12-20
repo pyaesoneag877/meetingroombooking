@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
+                        .requestMatchers("/api/v1/rsvp/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
                         .permitAll()
                         .anyRequest().authenticated())
@@ -102,9 +103,12 @@ public class SecurityConfig {
         List<String> publicPaths = List.of(
                 "/api/v1/auth/login", "/api/v1/auth/register",
                 "/api/v1/auth/refresh", "/api/v1/auth/logout");
-        return request -> publicPaths.contains(request.getRequestURI())
-                ? null
-                : delegate.resolve(request);
+        return request -> {
+            String uri = request.getRequestURI();
+            return publicPaths.contains(uri) || uri.startsWith("/api/v1/rsvp/")
+                    ? null
+                    : delegate.resolve(request);
+        };
     }
 
     private JwtAuthenticationConverter jwtAuthenticationConverter() {

@@ -16,8 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EmailComposerTest {
-
-    private final EmailComposer composer = new EmailComposer("http://localhost:5173/");
+    private final EmailComposer composer = new EmailComposer("http://localhost:5173/", notification -> null);
 
     private Notification notification(String name, String title, String message, boolean forUser) {
         Notification notification = new Notification();
@@ -70,5 +69,16 @@ class EmailComposerTest {
         assertTrue(mail.html().contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; more"));
         assertFalse(mail.html().contains("<b>Evil</b>"));
         assertTrue(mail.html().contains("&lt;b&gt;Evil&lt;/b&gt;"));
+    }
+
+    @Test
+    void anEmailToAGuest_withAnAnswerLink_offersIt() {
+        EmailComposer withLinks = new EmailComposer("http://localhost:5173/",
+                notification -> "http://localhost:5173/rsvp/abc.def");
+        EmailMessage mail = withLinks.compose(notification("Visitor", "Invitation", "You are invited.", false));
+
+        assertTrue(mail.text().contains("Respond to the invitation: http://localhost:5173/rsvp/abc.def"));
+        assertTrue(mail.html().contains("href=\"http://localhost:5173/rsvp/abc.def\""));
+        assertFalse(mail.text().contains("/bookings/"));
     }
 }
