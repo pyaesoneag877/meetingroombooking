@@ -1,6 +1,8 @@
 package com.example.meetingroombooking.common.job;
 
 import com.example.meetingroombooking.auth.repository.RefreshTokenRepository;
+import com.example.meetingroombooking.notification.entity.Channel;
+import com.example.meetingroombooking.notification.entity.NotificationStatus;
 import com.example.meetingroombooking.notification.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,8 +22,9 @@ public class HousekeepingService {
     private final JobLock jobLock;
 
     private static final Duration NOTIFICATION_RETENTION = Duration.ofDays(90);
-
     private final NotificationRepository notificationRepository;
+    private static final Duration SENT_EMAIL_RETENTION = Duration.ofDays(30);
+    private static final Duration FAILED_EMAIL_RETENTION = Duration.ofDays(90);
 
     @Transactional
     public int purgeExpiredRefreshTokens() {
@@ -31,12 +34,18 @@ public class HousekeepingService {
         return refreshTokenRepository.deleteExpiredBefore(Instant.now().minus(GRACE));
     }
 
-    /** Read notifications older than the retention period are no use to anybody; unread ones are always kept. */
+    /** Read notifications and delivered emails are only kept for a while; unread and unsent ones always stay. */
     @Transactional
     public int purgeReadNotifications() {
         if (!jobLock.tryLock(JobLock.NOTIFICATION_CLEANUP)) {
             return 0;
         }
-        return notificationRepository.deleteReadBefore(Instant.now().minus(NOTIFICATION_RETENTION));
+        Instant now = Instant.now();
+        int removed = notificationRepository.deleteReadBefore(now.minus(NOTIFICATION_RETENTION));
+        removed += notificationRepository.deleteStale(
+                Channel.EMAIL, NotificationStatus.SENT, now.minus(SENT_EMAIL_RETENTION));
+        removed += notificationRepository.deleteStale(
+                Channel.EMAIL, NotificationStatus.FAILED, now.minus(FAILED_EMAIL_RETENTION));
+        return removed;
     }
 }

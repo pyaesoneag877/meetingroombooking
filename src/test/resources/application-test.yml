@@ -6,6 +6,8 @@ spring:
     password: test
 
 app:
+  mail:
+    dispatch-after-commit: false
   jobs:
     enabled: false
   jwt:

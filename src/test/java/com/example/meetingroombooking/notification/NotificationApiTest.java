@@ -393,7 +393,8 @@ class NotificationApiTest extends AbstractApiTest {
 
     private int stored(String userId) {
         Integer count = jdbc.queryForObject(
-                "select count(*) from notifications where user_id = ?", Integer.class, UUID.fromString(userId));
+                "select count(*) from notifications where user_id = ? and channel = 'IN_APP'",
+                Integer.class, UUID.fromString(userId));
         return count == null ? 0 : count;
     }
 

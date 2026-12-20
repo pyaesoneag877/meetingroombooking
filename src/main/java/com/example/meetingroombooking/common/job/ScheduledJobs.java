@@ -2,6 +2,7 @@ package com.example.meetingroombooking.common.job;
 
 import com.example.meetingroombooking.booking.service.BookingMaintenanceService;
 import com.example.meetingroombooking.common.storage.FileDeletionService;
+import com.example.meetingroombooking.notification.email.EmailDispatchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,7 @@ public class ScheduledJobs {
     private final BookingMaintenanceService bookingMaintenance;
     private final HousekeepingService housekeeping;
     private final FileDeletionService fileDeletion;
+    private final EmailDispatchService emailDispatch;
 
     @Value("${app.jobs.batch-size:100}")
     private int batchSize;
@@ -47,6 +49,12 @@ public class ScheduledJobs {
     public void cleanUpTokens() {
         run("purge expired refresh tokens", housekeeping::purgeExpiredRefreshTokens);
         run("purge read notifications", housekeeping::purgeReadNotifications);
+    }
+
+    @Scheduled(initialDelayString = "${app.jobs.initial-delay:PT30S}",
+            fixedDelayString = "${app.jobs.email-dispatch-interval:PT30S}")
+    public void sendPendingEmails() {
+        run("send pending emails", () -> emailDispatch.dispatchPending(batchSize));
     }
 
     // keeps asking for batches while they come back full, but never forever

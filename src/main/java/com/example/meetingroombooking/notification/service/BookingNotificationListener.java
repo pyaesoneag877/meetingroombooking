@@ -110,6 +110,9 @@ public class BookingNotificationListener {
 
             notifications.notifyUsers(without(participantUsers(booking), event.actorId()),
                     NotificationType.BOOKING_UPDATED, booking, "Booking updated", moved + " Please respond again.");
+
+            notifications.emailGuests(guestContacts(booking), NotificationType.BOOKING_UPDATED, booking,
+                    "Booking updated", moved + " Please check the new time.");
             if (!byOrganizer) {
                 notifications.notifyUsers(List.of(c.organizer()), NotificationType.BOOKING_UPDATED, booking,
                         "Booking rescheduled", nameOf(actor) + " rescheduled " + moved);
@@ -128,14 +131,17 @@ public class BookingNotificationListener {
     public void onParticipantsInvited(ParticipantsInvitedEvent event) {
         safely("participants invited", () -> bookingRepository.findById(event.bookingId()).ifPresent(booking -> {
             Context c = context(booking);
+            String invitation = c.organizer().getName() + " invited you to " + c.label() + " in "
+                    + c.roomName() + " on " + c.when() + ".";
             List<User> invited = userRepository.findAllById(event.userIds()).stream()
                     .filter(user -> user.getStatus() == Status.ACTIVE)
                     .toList();
-            // guests have no account: they are told by email (Day 26)
+
             notifications.notifyUsers(without(invited, event.actorId()), NotificationType.PARTICIPANT_INVITED,
-                    booking, "You were invited to a booking",
-                    c.organizer().getName() + " invited you to " + c.label() + " in " + c.roomName()
-                            + " on " + c.when() + ".");
+                    booking, "You were invited to a booking", invitation);
+            // guests have no account, so they only get the email
+            notifications.emailGuests(event.guests(), NotificationType.PARTICIPANT_INVITED, booking,
+                    "You were invited to a booking", invitation);
         }));
     }
 
@@ -185,14 +191,17 @@ public class BookingNotificationListener {
 
     private void notifyCancelled(BookingStatusChangedEvent event, Context c, boolean byOrganizer) {
         Booking booking = c.booking();
-        List<User> guests = participantUsers(booking);
+        List<User> invitedUsers = participantUsers(booking);
+        List<ParticipantsInvitedEvent.GuestContact> guests = guestContacts(booking);
 
         if (event.actorId() == null) {
             // the system cancelled it because nobody approved it before it started
             String text = c.label() + " on " + c.when() + " was cancelled because it was not approved in time.";
             notifications.notifyUsers(List.of(c.organizer()), NotificationType.BOOKING_CANCELLED, booking,
                     "Booking expired", text);
-            notifications.notifyUsers(guests, NotificationType.BOOKING_CANCELLED, booking,
+            notifications.notifyUsers(invitedUsers, NotificationType.BOOKING_CANCELLED, booking,
+                    "Booking cancelled", text);
+            notifications.emailGuests(guests, NotificationType.BOOKING_CANCELLED, booking,
                     "Booking cancelled", text);
             return;
         }
@@ -206,9 +215,12 @@ public class BookingNotificationListener {
                             + (rejected ? "rejected" : "cancelled") + " by " + actorName + "."
                             + reasonText(event.reason()));
         }
-        notifications.notifyUsers(without(guests, event.actorId()), NotificationType.BOOKING_CANCELLED, booking,
-                "Booking cancelled",
-                actorName + " cancelled " + c.label() + " (" + c.when() + ")." + reasonText(event.reason()));
+        String cancelled = actorName + " cancelled " + c.label() + " (" + c.when() + ")."
+                + reasonText(event.reason());
+        notifications.notifyUsers(without(invitedUsers, event.actorId()), NotificationType.BOOKING_CANCELLED,
+                booking, "Booking cancelled", cancelled);
+        notifications.emailGuests(guests, NotificationType.BOOKING_CANCELLED, booking,
+                "Booking cancelled", cancelled);
     }
 
     // ---------- helpers ----------
@@ -235,6 +247,14 @@ public class BookingNotificationListener {
                 .map(BookingParticipant::getUser)
                 .filter(Objects::nonNull)
                 .filter(user -> user.getStatus() == Status.ACTIVE)
+                .toList();
+    }
+
+    private List<ParticipantsInvitedEvent.GuestContact> guestContacts(Booking booking) {
+        return participantRepository.findByBookingWithUser(booking.getId()).stream()
+                .filter(participant -> participant.getUser() == null)
+                .map(participant -> new ParticipantsInvitedEvent.GuestContact(
+                        participant.getGuestName(), participant.getGuestEmail()))
                 .toList();
     }
 
