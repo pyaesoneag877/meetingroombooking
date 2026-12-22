@@ -1,9 +1,23 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { PublicPlaceholderPage } from '@/pages/PublicPlaceholderPage';
+
+// development only: a screen to try the API layer; it is left out of the production build
+const devRoutes: RouteObject[] = import.meta.env.DEV
+  ? [
+      {
+        path: 'dev/api',
+        lazy: async () => {
+          const { DevApiPage } = await import('@/pages/dev/DevApiPage');
+          return { Component: DevApiPage };
+        },
+        handle: { title: 'API playground' },
+      },
+    ]
+  : [];
 
 export const router = createBrowserRouter([
   {
@@ -51,6 +65,7 @@ export const router = createBrowserRouter([
         element: <PlaceholderPage title="Settings" description="Your account and organization settings." day="Day 45" />,
         handle: { title: 'Settings' },
       },
+      ...devRoutes,
       { path: '*', element: <NotFoundPage />, handle: { title: 'Page not found' } },
     ],
   },
