@@ -33,6 +33,7 @@ export const navSections: NavSection[] = [
       { to: '/calendar', label: 'Calendar', icon: CalendarDays },
       { to: '/bookings', label: 'My bookings', icon: CalendarCheck },
       { to: '/notifications', label: 'Notifications', icon: Bell },
+      { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
   {
@@ -42,7 +43,6 @@ export const navSections: NavSection[] = [
       { to: '/admin/bookings', label: 'Approvals', icon: ClipboardCheck },
       { to: '/admin/branches', label: 'Branches & rooms', icon: Building2 },
       { to: '/admin/users', label: 'Users', icon: Users },
-      { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
 ];

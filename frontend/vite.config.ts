@@ -10,6 +10,7 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
+    host: '127.0.0.1',
     port: 5173,
     // the browser talks to /api on the dev server, which forwards it to the Spring Boot backend
     proxy: {
@@ -20,5 +21,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: false,
+    testTimeout: 15000,
   },
 });

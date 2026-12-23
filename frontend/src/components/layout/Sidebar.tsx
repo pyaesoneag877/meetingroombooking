@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/Button';
 import { APP_NAME } from '@/config/app';
 import { cn } from '@/lib/cn';
 import { navSections } from './nav-items';
+import { useAuth } from '@/auth/auth-context';
+import { roleLabel } from '@/auth/roles';
+import { initials } from '@/lib/text';
 
 interface SidebarProps {
   open: boolean;
@@ -12,6 +15,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onClose, onNavigate }: SidebarProps) {
+  const { user, isAdmin, signOut } = useAuth();
+  const sections = navSections.filter((section) => !section.admin || isAdmin);
   return (
     <aside
       id="app-sidebar"
@@ -43,7 +48,7 @@ export function Sidebar({ open, onClose, onNavigate }: SidebarProps) {
       </div>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2">
-        {navSections.map((section, index) => (
+        {sections.map((section, index) => (
           <div key={section.title ?? index}>
             {section.title && (
               <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-muted uppercase">
@@ -78,15 +83,18 @@ export function Sidebar({ open, onClose, onNavigate }: SidebarProps) {
 
       <div className="shrink-0 border-t border-line p-3">
         <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <div className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-ink">
-            G
+          <div
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-ink"
+          >
+            {initials(user?.name ?? '')}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">Guest preview</p>
-            <p className="truncate text-xs text-muted">Sign-in arrives on Day 31</p>
+            <p className="truncate text-sm font-medium">{user?.name}</p>
+            <p className="truncate text-xs text-muted">{user ? roleLabel(user.role) : ''}</p>
           </div>
         </div>
-        <Button variant="glass" className="mt-2 w-full" disabled>
+        <Button variant="glass" className="mt-2 w-full" onClick={() => void signOut()}>
           <LogOut className="size-4" aria-hidden="true" />
           Sign out
         </Button>

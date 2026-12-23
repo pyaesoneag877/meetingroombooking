@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mockMatchMedia } from '@/test/matchMedia';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { AppLayout } from './AppLayout';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from '@/auth/AuthProvider';
 
 function renderLayout() {
   const router = createMemoryRouter([
@@ -17,11 +19,15 @@ function renderLayout() {
       ],
     },
   ]);
-  return render(
-    <ThemeProvider>
-      <RouterProvider router={router} />
-    </ThemeProvider>,
-  );
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
 }
 
 const sidebar = () => document.getElementById('app-sidebar') as HTMLElement;
