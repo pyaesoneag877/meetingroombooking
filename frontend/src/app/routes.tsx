@@ -6,7 +6,6 @@ import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { PublicPlaceholderPage } from '@/pages/PublicPlaceholderPage';
-import { RegisterPage } from '@/pages/RegisterPage';
 
 export const routes: RouteObject[] = [
   {
@@ -73,7 +72,6 @@ export const routes: RouteObject[] = [
     element: <GuestOnly />,
     children: [
       { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
     ],
   },
   {

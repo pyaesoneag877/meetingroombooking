@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { authApi } from '@/api/auth';
 import { ApiRequestError } from '@/api/errors';
 import { refreshSession } from '@/api/session';
-import type { AuthUser, LoginRequest, RegisterOrganizationRequest } from '@/api/types/auth';
+import type { AuthUser, LoginRequest } from '@/api/types/auth';
 import { AuthContext, type AuthContextValue, type AuthStatus, type SessionEndReason } from './auth-context';
 import { isAdminRole } from './roles';
 import { tokenStore } from './token-store';
@@ -76,17 +76,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const signUp = useCallback(
-    async (details: RegisterOrganizationRequest) => {
-      const auth = await authApi.register(details);
-      tokenStore.setTokens({ accessToken: auth.accessToken, refreshToken: auth.refreshToken });
-      queryClient.clear();
-      setEndReason(null);
-      setState({ status: 'authenticated', user: auth.user });
-    },
-    [queryClient],
-  );
-
   const signOut = useCallback(async () => {
     const refreshToken = tokenStore.getRefreshToken();
     if (refreshToken) {
@@ -111,11 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: isAdminRole(state.user?.role),
       endReason,
       signIn,
-      signUp,
       signOut,
       retry,
     }),
-    [state, endReason, signIn, signUp, signOut, retry],
+    [state, endReason, signIn, signOut, retry],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,12 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { Building2, Eye, EyeOff, Info, Loader2, Lock, LogIn, Mail, ShieldCheck } from 'lucide-react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { ApiRequestError } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
-import { AuthShell } from '@/components/layout/AuthShell';
+import { AuthSplitShell } from '@/components/layout/AuthSplitShell';
 import { Button } from '@/components/ui/Button';
 import { FormError } from '@/components/ui/FormError';
 import { TextField } from '@/components/ui/TextField';
@@ -40,17 +39,32 @@ function rememberOrganization(slug: string): void {
 
 export function LoginPage() {
   const { signIn, endReason } = useAuth();
+  const [remembered] = useState(readLastOrganization);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(schema),
-    defaultValues: { organizationSlug: readLastOrganization(), email: '', password: '' },
+    defaultValues: { organizationSlug: remembered, email: '', password: '' },
   });
+
+  // start typing right away, except on a touch screen where it would pop the keyboard up uninvited
+  useEffect(() => {
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+    setFocus(remembered ? 'email' : 'organizationSlug');
+  }, [setFocus, remembered]);
+
+  const passwordField = register('password');
+  const updateCapsLock = (event: KeyboardEvent<HTMLInputElement>) =>
+    setCapsLock(event.getModifierState('CapsLock'));
 
   // on success the signed-in state takes the visitor away from this page by itself
   const onSubmit = handleSubmit(async (values) => {
@@ -70,28 +84,27 @@ export function LoginPage() {
   });
 
   return (
-    <AuthShell
+    <AuthSplitShell
+      variant="login"
       title="Sign in"
       subtitle="Welcome back. Sign in to manage your bookings."
-      footer={
-        <>
-          New here?{' '}
-          <Link to="/register" className="font-semibold text-ink underline underline-offset-4">
-            Create an organization
-          </Link>
-        </>
-      }
     >
       {endReason === 'expired' && (
-        <p role="status" className="mb-4 rounded-xl bg-accent/30 px-3 py-2 text-sm font-medium">
+        <p
+          role="status"
+          className="mt-5 flex items-start gap-2 rounded-xl bg-accent/30 px-3 py-2.5 text-sm font-medium"
+        >
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           Your session has ended. Please sign in again.
         </p>
       )}
 
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
         <TextField
           id="organizationSlug"
           label="Organization ID"
+          startIcon={Building2}
+          hint="The short ID you chose when you created the organization, for example acme-corp"
           autoComplete="organization"
           autoCapitalize="none"
           spellCheck={false}
@@ -102,6 +115,7 @@ export function LoginPage() {
           id="email"
           label="Email"
           type="email"
+          startIcon={Mail}
           autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
@@ -112,7 +126,9 @@ export function LoginPage() {
           id="password"
           label="Password"
           type={showPassword ? 'text' : 'password'}
+          startIcon={Lock}
           autoComplete="current-password"
+          hint={capsLock ? 'Caps Lock is on' : undefined}
           error={errors.password?.message}
           endAdornment={
             <Button
@@ -129,16 +145,34 @@ export function LoginPage() {
               )}
             </Button>
           }
-          {...register('password')}
+          {...passwordField}
+          onBlur={(event) => {
+            setCapsLock(false);
+            void passwordField.onBlur(event);
+          }}
+          onKeyDown={updateCapsLock}
+          onKeyUp={updateCapsLock}
         />
 
         {formError && <FormError message={formError} />}
 
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
-          {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+          {isSubmitting ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogIn className="size-4" aria-hidden="true" />
+          )}
           Sign in
         </Button>
       </form>
-    </AuthShell>
+
+      <div className="mt-6 flex items-start gap-2 rounded-xl bg-glass px-3 py-3 text-sm text-muted">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p>
+          Accounts are created by your organization&apos;s administrator. If you do not have one yet, ask your
+          administrator.
+        </p>
+      </div>
+    </AuthSplitShell>
   );
 }

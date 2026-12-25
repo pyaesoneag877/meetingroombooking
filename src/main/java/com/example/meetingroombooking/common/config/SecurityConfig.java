@@ -47,9 +47,10 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register",
-                                "/api/v1/auth/refresh", "/api/v1/auth/logout")
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout")
                         .permitAll()
+                        // protected by the platform key (PlatformKeyInterceptor), not by a login
+                        .requestMatchers("/api/v1/platform/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
                         .requestMatchers("/api/v1/rsvp/**").permitAll()
@@ -101,13 +102,13 @@ public class SecurityConfig {
     private BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
         List<String> publicPaths = List.of(
-                "/api/v1/auth/login", "/api/v1/auth/register",
-                "/api/v1/auth/refresh", "/api/v1/auth/logout");
+                "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout");
         return request -> {
             String uri = request.getRequestURI();
-            return publicPaths.contains(uri) || uri.startsWith("/api/v1/rsvp/")
-                    ? null
-                    : delegate.resolve(request);
+            boolean publicPath = publicPaths.contains(uri)
+                    || uri.startsWith("/api/v1/rsvp/")
+                    || uri.startsWith("/api/v1/platform/");
+            return publicPath ? null : delegate.resolve(request);
         };
     }
 

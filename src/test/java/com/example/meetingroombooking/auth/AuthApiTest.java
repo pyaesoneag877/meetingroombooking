@@ -15,54 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthApiTest extends AbstractApiTest {
 
     @Test
-    void register_createsOrganizationOwnerAndTokens() throws Exception {
-        String slug = "org-" + shortId();
-        String body = """
-                {"organizationName":"Acme","slug":"%s","timeZone":"Asia/Yangon",
-                 "ownerName":"Aye","email":"aye@%s.test","password":"Secret123"}
-                """.formatted(slug, slug);
-
-        mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
-                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
-                .andExpect(jsonPath("$.data.user.role").value("OWNER"));
-    }
-
-    @Test
-    void register_duplicateSlug_returns409() throws Exception {
-        TestSession existing = registerOrganization();
-        String body = """
-                {"organizationName":"Other","slug":"%s","ownerName":"Someone",
-                 "email":"someone@other.test","password":"Secret123"}
-                """.formatted(existing.slug());
-
-        mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("DUPLICATE_RESOURCE"));
-    }
-
-    @Test
-    void register_invalidBody_returns400WithFieldErrors() throws Exception {
-        String body = """
-                {"organizationName":"Acme","slug":"Bad Slug","ownerName":"Aye",
-                 "email":"aye@acme.test","password":"short"}
-                """;
-
-        mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.fieldErrors.length()").value(2));
-    }
-
-    @Test
     void login_wrongPassword_returns401() throws Exception {
         TestSession owner = registerOrganization();
         String body = """

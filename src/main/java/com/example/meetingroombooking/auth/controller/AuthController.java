@@ -29,12 +29,6 @@ public class AuthController {
         return ApiResult.ok("Login successful", authService.login(request));
     }
 
-    @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ApiResult<AuthResponse> register(@Valid @RequestBody RegisterOrganizationRequest request) {
-        return ApiResult.ok("Organization registered", authService.register(request));
-    }
-
     @PostMapping("/refresh")
     public ApiResult<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return ApiResult.ok("Token refreshed", authService.refresh(request));

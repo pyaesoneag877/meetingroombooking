@@ -56,20 +56,28 @@ public abstract class AbstractApiTest {
         return owner;
     }
 
-    /** Registers a brand-new organization and leaves the default working hours untouched. */
+    protected static final String PLATFORM_KEY = "test-platform-key-test-platform-key-1234";
+
+    /** Creates an organization the way the developer does, then signs its owner in; working hours stay as they are. */
     protected TestSession registerOrganizationRaw() throws Exception {
         String slug = "org-" + shortId();
         String email = "owner@" + slug + ".test";
+        provisionOrganization(slug, email, PLATFORM_KEY).andExpect(status().isCreated());
+        return login(slug, email, PASSWORD);
+    }
+
+    /** The call of the developer: a null key leaves the header out. */
+    protected ResultActions provisionOrganization(String slug, String email, String platformKey) throws Exception {
         String body = """
                 {"organizationName":"Test %s","slug":"%s","ownerName":"Owner","email":"%s","password":"%s"}
                 """.formatted(slug, slug, email, PASSWORD);
-
-        String response = mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return toSession(response, slug, email);
+        var request = post("/api/v1/platform/organizations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+        if (platformKey != null) {
+            request.header("X-Platform-Key", platformKey);
+        }
+        return mockMvc.perform(request);
     }
 
     protected TestSession login(String slug, String email, String password) throws Exception {

@@ -50,6 +50,9 @@ management:
         include: health,info
 
 app:
+  platform:
+    api-key: ${PLATFORM_API_KEY:}
+    max-failures-per-minute: 10
   rsvp:
     secret: ${RSVP_SECRET:dev-only-rsvp-secret-change-me-dev-only-rsvp-secret}
     rate-limit-per-minute: 30

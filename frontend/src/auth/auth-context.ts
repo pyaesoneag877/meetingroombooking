@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { AuthUser, LoginRequest, RegisterOrganizationRequest } from '@/api/types/auth';
-
+import type { AuthUser, LoginRequest } from '@/api/types/auth';
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable';
 /** expired: the server (or another tab) ended the session; signedOut: the user asked for it. */
 export type SessionEndReason = 'expired' | 'signedOut';
@@ -11,7 +10,6 @@ export interface AuthContextValue {
   isAdmin: boolean;
   endReason: SessionEndReason | null;
   signIn: (credentials: LoginRequest) => Promise<void>;
-  signUp: (details: RegisterOrganizationRequest) => Promise<void>;
   signOut: () => Promise<void>;
   /** Asks the server again after it could not be reached. */
   retry: () => void;

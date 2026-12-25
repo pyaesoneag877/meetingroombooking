@@ -1,11 +1,8 @@
 import { request } from './http';
-import type { AuthResponse, AuthUser, LoginRequest, RegisterOrganizationRequest } from './types/auth';
+import type { AuthResponse, AuthUser, LoginRequest } from './types/auth';
 
 export const authApi = {
   login: (body: LoginRequest) => request<AuthResponse>('/auth/login', { method: 'POST', body, auth: false }),
-
-  register: (body: RegisterOrganizationRequest) =>
-    request<AuthResponse>('/auth/register', { method: 'POST', body, auth: false }),
 
   /** Revokes the refresh token on the server (this device only). */
   logout: (refreshToken: string) =>

@@ -22,13 +22,3 @@ export interface LoginRequest {
   email: string;
   password: string;
 }
-
-export interface RegisterOrganizationRequest {
-  organizationName: string;
-  slug: string;
-  timeZone?: string;
-  resourceType?: ResourceType;
-  ownerName: string;
-  email: string;
-  password: string;
-}

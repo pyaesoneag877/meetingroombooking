@@ -6,6 +6,9 @@ spring:
     password: test
 
 app:
+  platform:
+    api-key: test-platform-key-test-platform-key-1234
+    max-failures-per-minute: 100000
   rsvp:
     rate-limit-per-minute: 100000
   mail:

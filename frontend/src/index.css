@@ -15,6 +15,9 @@
   --glass-shadow: 0 8px 32px rgb(59 36 24 / 0.12);
   --accent: #bec5ff;
   --accent-ink: #3b2418;
+    --field: rgb(255 255 255 / 0.85);
+    --field-edge: rgb(59 36 24 / 0.3);
+    --field-solid: #fffaf2;
   --drawer-w: min(80vw, 18rem);
   color-scheme: light;
 }
@@ -29,6 +32,9 @@
   --glass-solid: rgb(74 48 34 / 0.96);
   --glass-edge: rgb(255 255 255 / 0.16);
   --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
+    --field: rgb(255 255 255 / 0.08);
+    --field-edge: rgb(242 232 218 / 0.3);
+    --field-solid: #4f3425;
   color-scheme: dark;
 }
 
@@ -47,6 +53,8 @@
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);
   --color-edge: var(--glass-edge);
+    --color-field: var(--field);
+    --color-field-edge: var(--field-edge);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-cocoa: #3b2418;
@@ -120,4 +128,10 @@
     background: var(--accent);
     color: var(--accent-ink);
   }
+    input:-webkit-autofill,
+    select:-webkit-autofill {
+      -webkit-text-fill-color: var(--ink);
+      caret-color: var(--ink);
+      box-shadow: 0 0 0 100px var(--field-solid) inset;
+    }
 }

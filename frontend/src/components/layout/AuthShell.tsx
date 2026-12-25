@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { APP_NAME } from '@/config/app';
+import { cn } from '@/lib/cn';
 import { useTheme } from '@/theme/theme-context';
 import { AmbientBackground } from './AmbientBackground';
 
@@ -11,10 +12,11 @@ interface AuthShellProps {
   subtitle: string;
   children: ReactNode;
   footer?: ReactNode;
+  wide?: boolean;
 }
 
 /** The frame of the pages for people who are not signed in yet. */
-export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
+export function AuthShell({ title, subtitle, children, footer, wide = false }: AuthShellProps) {
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
         </Button>
       </div>
 
-      <GlassCard strong className="w-full max-w-md p-6 sm:p-8">
+      <GlassCard strong className={cn('w-full p-6 sm:p-8', wide ? 'max-w-2xl' : 'max-w-md')}>
         <div className="mb-6 flex items-center gap-3">
           <div className="grid size-10 place-items-center rounded-xl bg-accent text-accent-ink shadow-sm">
             <CalendarCheck className="size-5" aria-hidden="true" />
